@@ -708,6 +708,7 @@ tr:last-child td{border-bottom:none}
               <button class="btn btn-sm" onclick="openRemcatModal()" style="font-size:11px;background:#f0fdf4;color:#166534;border-color:#86efac">📋 Catalog</button>
             </div>
           </div>
+          <input id="rem-search" type="text" placeholder="🔍 Caută pacient: nume, telefon sau nr. cartelă..." oninput="renderRemindersList()" style="width:100%;margin-bottom:12px;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px">
           <div id="reminders-list"><div class="loading">Se încarcă...</div></div>
         </div>
       </div>
@@ -3854,7 +3855,7 @@ async function addReminder(){
 
 async function loadReminders(){
   var{data,error}=await sb.from('reminders')
-    .select('*, patients(name,phone,diagnosis)')
+    .select('*, patients(name,phone,card_number)')
     .order('remind_at',{ascending:true});
   if(error){console.error(error);return;}
   state_reminders=(data||[]).filter(function(r){return r.type!=='🎂 Zi de naștere';});
@@ -3910,6 +3911,18 @@ function renderRemindersList(){
     // 'all' — show everything
     return true;
   });
+  var qEl=document.getElementById('rem-search');
+  var q=qEl?qEl.value.trim().toLowerCase():'';
+  if(q){
+    var qd=q.replace(/[^0-9]/g,'');
+    filtered=filtered.filter(function(r){
+      var p=r.patients||{};
+      if((p.name||'').toLowerCase().includes(q)) return true;
+      if((p.card_number||'').toString().toLowerCase().includes(q)) return true;
+      if(qd&&(p.phone||'').replace(/[^0-9]/g,'').includes(qd)) return true;
+      return false;
+    });
+  }
 
   if(!filtered.length){
     el.innerHTML='<div style="color:#94a3b8;font-size:13px;text-align:center;padding:30px">Nicio notificare în această categorie.</div>';
