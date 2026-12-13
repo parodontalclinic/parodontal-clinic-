@@ -311,7 +311,22 @@ tr:last-child td{border-bottom:none}
           <div class="card-sub">Click pe pacient pentru a-l selecta</div>
           <div class="search-wrap">
             <svg class="search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            <input id="patient-search" placeholder="Caută după nume, telefon, nr. cartelă..." oninput="renderPatients()">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="position:relative">
+                <svg style="position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#94a3b8" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <input id="search-name" type="text" placeholder="Caută după nume..." oninput="renderPatients()" style="width:100%;padding:7px 10px 7px 28px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;box-sizing:border-box">
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                <div style="position:relative">
+                  <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px">📞</span>
+                  <input id="search-phone" type="text" placeholder="Telefon..." oninput="renderPatients()" style="width:100%;padding:7px 10px 7px 28px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;box-sizing:border-box">
+                </div>
+                <div style="position:relative">
+                  <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px">📋</span>
+                  <input id="search-card" type="text" placeholder="Nr. cartelă..." oninput="renderPatients()" style="width:100%;padding:7px 10px 7px 28px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;box-sizing:border-box">
+                </div>
+              </div>
+            </div>
           </div>
           <div class="patient-grid" id="patient-list"><div class="loading">Se încarcă...</div></div>
         </div>
@@ -1783,8 +1798,18 @@ function updateStats(){
 }
 
 function renderPatients(){
-  var q=(document.getElementById('patient-search').value||'').toLowerCase();
-  var list=state.patients.filter(function(p){return!q||(p.name+' '+(p.phone||'')+' '+(p.language||'')+' '+(p.card_number||'')).toLowerCase().includes(q);});
+  var qName=(document.getElementById('search-name')||{}).value||'';
+  var qPhone=(document.getElementById('search-phone')||{}).value||'';
+  var qCard=(document.getElementById('search-card')||{}).value||'';
+  qName=qName.toLowerCase().trim();
+  qPhone=qPhone.toLowerCase().trim();
+  qCard=qCard.toLowerCase().trim();
+  var list=state.patients.filter(function(p){
+    if(qName&&!(p.name||'').toLowerCase().includes(qName)) return false;
+    if(qPhone&&!(p.phone||'').toLowerCase().includes(qPhone)) return false;
+    if(qCard&&!(p.card_number||'').toLowerCase().includes(qCard)) return false;
+    return true;
+  });
   if(!list.length){document.getElementById('patient-list').innerHTML='<div style="color:#94a3b8;font-size:13px;padding:10px">Niciun pacient găsit.</div>';return;}
   document.getElementById('patient-list').innerHTML=list.map(function(p){
     var sel=p.id===state.selectedPatientId?' selected':'';
@@ -2039,18 +2064,13 @@ async function openTreatmentModal(id){
   var pat=state.patients.find(function(p){return p.id===id;});
   if(nameEl) nameEl.textContent=pat?pat.name:'';
 
-  // Set or show plan creation date
-  if(pat){
-    if(!pat.plan_created_at){
-      // First time opening plan — save date
-      var now=new Date().toISOString();
-      await sb.from('patients').update({plan_created_at:now}).eq('id',id);
-      pat.plan_created_at=now;
-    }
-    if(dateEl){
-      var d=new Date(pat.plan_created_at);
-      dateEl.textContent='Plan creat: '+d.toLocaleDateString('ro-RO',{day:'2-digit',month:'long',year:'numeric'});
-    }
+  // Plan creation date = created_at of the first stage (same as PDF)
+  if(dateEl){
+    var src=null;
+    if(state.stages&&state.stages.length&&state.stages[0].created_at) src=state.stages[0].created_at;
+    else if(pat&&pat.plan_created_at) src=pat.plan_created_at;
+    else src=new Date().toISOString();
+    dateEl.textContent='Plan creat: '+new Date(src).toLocaleDateString('ro-RO',{day:'2-digit',month:'long',year:'numeric'});
   }
 
   modal.classList.remove('hidden');modal.style.display='flex';
@@ -4223,7 +4243,15 @@ async function restoreFromTrash(trashId, type){
   if(type==='patient'){
     // Restore patient
     var patData=Object.assign({},d);
-    delete patData._stages; // remove nested data before insert
+    delete patData._stages;
+    // Check if patient already exists
+    var{data:existing}=await sb.from('patients').select('id').eq('id',patData.id).single();
+    if(existing){
+      showNotif('Pacientul există deja în sistem!',false);
+      await sb.from('trash').delete().eq('id',trashId);
+      renderTrash();
+      return;
+    }
     var res=await sb.from('patients').insert([patData]);
     error=res.error;
     if(error){showNotif('Eroare restaurare pacient: '+error.message,false);return;}
