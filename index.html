@@ -1655,7 +1655,7 @@ function showApp(){
   startRealtimeSync();
   loadDoctorColors();
   // Check birthdays after patients are loaded
-  setTimeout(function(){checkBirthdayReminders();},3000);
+  // birthday reminders disabled
   // Init Google Calendar (delayed to allow gsi script to load)
   setTimeout(function(){
     if(window.google&&window.google.accounts) initGoogleCalendar();
@@ -3705,7 +3705,7 @@ async function loadReminders(){
     .select('*, patients(name,phone,diagnosis)')
     .order('remind_at',{ascending:true});
   if(error){console.error(error);return;}
-  state_reminders=data||[];
+  state_reminders=(data||[]).filter(function(r){return r.type!=='🎂 Zi de naștere';});
   renderRemindersList();
   updateReminderBadge();
 }
