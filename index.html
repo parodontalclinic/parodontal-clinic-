@@ -529,7 +529,7 @@ tr:last-child td{border-bottom:none}
           <!-- Setari -->
           <div style="padding:20px;border-right:1px solid #e2e8f0;overflow-y:auto">
             <label>Pacient</label>
-            <select id="pdf-patient-sel" onchange="onPdfPatientChange()">
+            <select id="pdf-patient-sel" disabled style="background:#f1f5f9;cursor:not-allowed;opacity:1">
               <option value="">— Selectează pacient —</option>
             </select>
             <label>Nume clinică</label>
@@ -539,7 +539,7 @@ tr:last-child td{border-bottom:none}
             <label>Adresă</label>
             <input id="clinic-address" value="Chișinău, str. Nicolai Zelinski 15/3" oninput="renderPdfPreview()">
             <label>Medic curant</label>
-            <select id="clinic-doctor" onchange="renderPdfPreview()">
+            <select id="clinic-doctor" disabled style="background:#f1f5f9;cursor:not-allowed;opacity:1">
               <option value="">— Selectează medicul —</option>
               <option value="Dr. Muradu Alexandru">Dr. Muradu Alexandru</option>
               <option value="Dr. Muradu Ana">Dr. Muradu Ana</option>
@@ -1782,11 +1782,11 @@ async function loadStagesForPatient(patientId){
   }
   if(state.stages.length>0&&!state.activeStageId)state.activeStageId=state.stages[0].id;
   var pat=state.patients.find(function(p){return p.id===patientId;});
-  if(pat&&pat.doctor){
+  if(pat){
     var selDoc=document.getElementById('sel-doctor');
-    if(selDoc) selDoc.value=pat.doctor;
+    if(selDoc) selDoc.value=pat.doctor||'';
     var pdfDoc=document.getElementById('clinic-doctor');
-    if(pdfDoc) pdfDoc.value=pat.doctor;
+    if(pdfDoc) pdfDoc.value=pat.doctor||'';
   }
 }
 
@@ -3882,16 +3882,16 @@ async function confirmReschedule(){
 function openPdfModal(){
   var modal=document.getElementById('pdf-modal');
   modal.classList.remove('hidden');modal.style.display='flex';
-  // Sync patient with current selected
+  // Always sync patient + doctor with the plan currently open
   var sel=document.getElementById('pdf-patient-sel');
-  if(sel&&state.selectedPatientId&&!sel.value){
-    sel.value=state.selectedPatientId;
+  if(sel){
+    renderPdfPatientSelect();
+    sel.value=state.selectedPatientId||'';
     state.pdfPatientId=state.selectedPatientId;
   }
-  // Sync doctor
-  var doc=document.getElementById('sel-doctor');
   var pdfDoc=document.getElementById('clinic-doctor');
-  if(doc&&pdfDoc&&doc.value&&!pdfDoc.value) pdfDoc.value=doc.value;
+  var curPat=state.patients.find(function(p){return p.id===state.selectedPatientId;});
+  if(pdfDoc) pdfDoc.value=(curPat&&curPat.doctor)||'';
   // Pre-fetch currency rates silently
   if(!state_rates.fetchedAt) fetchMAIBRates();
   renderPdfPreviewWithCurrentLang();
