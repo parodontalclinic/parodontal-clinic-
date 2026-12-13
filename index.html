@@ -3187,7 +3187,8 @@ async function loadDebtReport(){
   items.forEach(function(it){
     var st=stMap[it.stage_id];if(!st)return;
     var k=st.patient_id+'|'+sk(it.done_at);
-    if(!sess[k]) sess[k]={pid:st.patient_id,total:0,paid:0,date:it.done_at,status:it.payment_status};
+    if(!sess[k]) sess[k]={pid:st.patient_id,total:0,paid:0,date:it.done_at,status:it.payment_status,ids:[]};
+    sess[k].ids.push(it.id);
     sess[k].total+=Math.round((it.price||0)*(1-(st.discount||0)/100));
     var p=parseInt(it.paid_amount,10)||0; if(p>sess[k].paid) sess[k].paid=p;
     if(it.done_at&&(!sess[k].date||it.done_at<sess[k].date)) sess[k].date=it.done_at;
@@ -3195,7 +3196,8 @@ async function loadDebtReport(){
   var byPat={};
   Object.values(sess).forEach(function(x){
     var debt=x.total-x.paid; if(debt<=0) return;
-    var r=byPat[x.pid]||(byPat[x.pid]={pid:x.pid,debt:0,paid:0,sessions:0,unpaid:0,partial:0,oldest:null});
+    var r=byPat[x.pid]||(byPat[x.pid]={pid:x.pid,debt:0,paid:0,sessions:0,unpaid:0,partial:0,oldest:null,list:[]});
+    r.list.push(x);
     r.debt+=debt;r.paid+=x.paid;r.sessions++;
     if(x.paid>0) r.partial++; else r.unpaid++;
     if(x.date&&(!r.oldest||x.date<r.oldest)) r.oldest=x.date;
@@ -3245,7 +3247,13 @@ function renderDebtReport(){
       +'<div style="font-size:12px;color:#64748b">'+(p.phone?'📞 '+esc(p.phone)+' · ':'')+(p.card_number?'Cartelă '+esc(p.card_number)+' · ':'')+r.sessions+' bon(uri)</div>'
       +'<div style="font-size:12px;color:'+col+'">Cea mai veche datorie: '+days+' zile</div></div>'
       +'<div style="text-align:right"><div style="font-size:18px;font-weight:700;color:#dc2626">'+fmt(r.debt)+'</div>'
-      +(r.paid?'<div style="font-size:11px;color:#64748b">achitat '+fmt(r.paid)+'</div>':'')+'<div style="margin-top:6px">'+wa+'</div></div></div>';
+      +(r.paid?'<div style="font-size:11px;color:#64748b">achitat '+fmt(r.paid)+'</div>':'')+'<div style="margin-top:6px">'+wa+'</div></div>'
+      +'<div style="flex-basis:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid #f1f5f9">'
+      +'<button onclick="settlePatientDebt(\''+r.pid+'\')" style="font-size:12px;padding:5px 12px;border-radius:7px;border:1.5px solid #16a34a;background:#dcfce7;color:#16a34a;font-weight:600;cursor:pointer">✓ Achitat total</button>'
+      +'<span style="font-size:12px;color:#64748b">sau parțial:</span>'
+      +'<input id="debt-amt-'+r.pid+'" type="number" min="1" max="'+r.debt+'" placeholder="suma MDL" style="width:110px;font-size:12px;padding:5px 8px;border:1px solid #e2e8f0;border-radius:7px">'
+      +'<button onclick="payDebtPartial(\''+r.pid+'\')" style="font-size:12px;padding:5px 12px;border-radius:7px;border:1.5px solid #d97706;background:#fffbeb;color:#d97706;font-weight:600;cursor:pointer">Achitat parțial</button>'
+      +'</div></div>';
   }).join('');
   body.innerHTML=html;
 }
@@ -3279,6 +3287,43 @@ async function settleAllDebts(){
   renderPatients();
   await loadDebtReport();
   showNotif('✓ '+n+' proceduri marcate ca achitate. Se pornește de la zero!');
+}
+
+async function settlePatientDebt(pid){
+  var r=debtRows.find(function(x){return x.pid===pid;});if(!r)return;
+  var p=state.patients.find(function(x){return x.id===pid;})||{};
+  if(!confirm('Marchezi ca achitat integral '+fmt(r.debt)+' pentru '+(p.name||'pacient')+'?')) return;
+  for(var i=0;i<r.list.length;i++){
+    var x=r.list[i];
+    var{error}=await sb.from('stage_items').update({payment_status:'paid',paid_amount:x.total}).in('id',x.ids);
+    if(error){showNotif('Eroare: '+error.message,false);return;}
+  }
+  await afterDebtChange('✓ Marcat ca achitat integral!');
+}
+async function payDebtPartial(pid){
+  var r=debtRows.find(function(x){return x.pid===pid;});if(!r)return;
+  var inp=document.getElementById('debt-amt-'+pid);
+  var amt=parseInt(inp&&inp.value,10);
+  if(!amt||amt<=0){showNotif('Introdu suma achitată!',false);return;}
+  if(amt>=r.debt){await settlePatientDebt(pid);return;}
+  var left=amt;
+  var list=r.list.slice().sort(function(a,b){return new Date(a.date||0)-new Date(b.date||0);});
+  for(var i=0;i<list.length&&left>0;i++){
+    var x=list[i];
+    var d=x.total-x.paid;if(d<=0) continue;
+    var pay=Math.min(d,left);left-=pay;
+    var newPaid=x.paid+pay;
+    var status=newPaid>=x.total?'paid':'partial';
+    var{error}=await sb.from('stage_items').update({payment_status:status,paid_amount:newPaid}).in('id',x.ids);
+    if(error){showNotif('Eroare: '+error.message,false);return;}
+  }
+  await afterDebtChange('✓ Plată parțială de '+fmt(amt)+' înregistrată. Rest: '+fmt(r.debt-amt));
+}
+async function afterDebtChange(msg){
+  await loadPatientDebts();
+  renderPatients();
+  await loadDebtReport();
+  showNotif(msg);
 }
 
 function sendDebtReminder(pid){
