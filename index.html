@@ -1042,6 +1042,30 @@ tr:last-child td{border-bottom:none}
     </div>
 
     <!-- AUTO-REMINDER MODAL -->
+    <div id="postrec-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px" onclick="closePostRecModal()">
+      <div style="background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto" onclick="event.stopPropagation()">
+        <div style="padding:16px 20px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-weight:700;color:#0c3560;font-size:16px">🩺 Recomandări post-procedură</div>
+          <div id="postrec-sub" style="font-size:12px;color:#64748b"></div></div>
+          <button onclick="closePostRecModal()" style="background:#f1f5f9;border:none;border-radius:8px;padding:6px 12px;cursor:pointer">✕</button>
+        </div>
+        <div style="padding:16px 20px">
+          <label style="font-size:12px;color:#64748b">Limba mesajului</label>
+          <select id="postrec-lang" onchange="buildPostRecMessage()" style="width:100%;margin-bottom:10px">
+            <option value="ro">Română</option><option value="ru">Русский</option><option value="en">English</option>
+          </select>
+          <label style="font-size:12px;color:#64748b">Mesaj (poți edita înainte de trimitere)</label>
+          <textarea id="postrec-text" rows="12" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px;font-family:inherit"></textarea>
+          <div id="postrec-note" style="font-size:11px;color:#94a3b8;margin-top:4px"></div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button id="postrec-send" onclick="sendPostRec()" style="flex:1;padding:12px;border-radius:8px;border:none;background:#25d366;color:#fff;font-weight:700;cursor:pointer">💬 Trimite pe WhatsApp</button>
+            <button class="btn" onclick="copyPostRec()" style="padding:12px 16px">📋 Copiază</button>
+            <button class="btn" onclick="closePostRecModal()" style="padding:12px 16px">Omite</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="auto-reminder-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px" onclick="closeAutoReminderModal()">
       <div style="background:#fff;border-radius:16px;width:100%;max-width:460px;box-shadow:0 24px 80px rgba(0,0,0,0.3);overflow:hidden" onclick="event.stopPropagation()">
         <div style="background:linear-gradient(135deg,#0c3560,#185fa5);padding:20px 24px;color:#fff">
@@ -2541,9 +2565,10 @@ function checkAutoReminder(itemName, patientId, itemId){
 
       var modal=document.getElementById('auto-reminder-modal');
       modal.classList.remove('hidden');modal.style.display='flex';
-      return;
+      return true;
     }
   }
+  return false;
 }
 
 function updateAutoReminderDate(){
@@ -2589,7 +2614,79 @@ function closeAutoReminderModal(){
   var modal=document.getElementById('auto-reminder-modal');
   modal.classList.add('hidden');modal.style.display='none';
   autoReminderPending=null;
+  showPendingPostRec();
 }
+
+// ---- AGENT RECOMANDARI POST-PROCEDURA ----
+// category index in RECOMMENDATIONS_DATA: 0 extractie,1 implant,2 igienizare,3 chiuretaj,4 coroana/proteza,5 obturatie,6 endodontic,7 albire,8 sinus/augmentare/sinare
+var POSTREC_RULES=[
+  {re:/sinus lifting|augment|sinare|alungire coronara/i,cat:8},
+  {re:/chiuretaj|debridare|plasmodent/i,cat:3},
+  {re:/extractie|extractia/i,cat:0},
+  {re:/coroan|proteza|punte|corp de punte|fatete|incrustatie|bont protetic|\bMUA\b|dispozitiv corono/i,cat:4},
+  {re:/all on|implant dentar|deschiderea implantului/i,cat:1},
+  {re:/igienizare/i,cat:2},
+  {re:/albire/i,cat:7},
+  {re:/endodontic|trepanarea|pulpitei/i,cat:6},
+  {re:/obturati|restaurare|coafaj|refacerea dintelui/i,cat:5}
+];
+var postRecPending=null, postRecCurrent=null, postRecOffered={};
+function postRecCategory(name){
+  for(var i=0;i<POSTREC_RULES.length;i++) if(POSTREC_RULES[i].re.test(name||'')) return POSTREC_RULES[i].cat;
+  return -1;
+}
+function queuePostRec(itemName,patientId,waitForOther){
+  var cat=postRecCategory(itemName);
+  if(cat<0) return;
+  var key=patientId+'|'+cat;
+  if(postRecOffered[key]&&Date.now()-postRecOffered[key]<6*3600*1000) return; // do not ask again for same patient+type within 6h
+  postRecPending={patientId:patientId,itemName:itemName,cat:cat,key:key};
+  if(!waitForOther) showPendingPostRec();
+}
+function showPendingPostRec(){
+  if(!postRecPending) return;
+  var p=postRecPending;postRecPending=null;
+  var pat=state.patients.find(function(x){return x.id===p.patientId;});
+  if(!pat) return;
+  postRecOffered[p.key]=Date.now();
+  postRecCurrent={pat:pat,cat:p.cat,itemName:p.itemName};
+  var L=pat.language||'Română';
+  document.getElementById('postrec-lang').value=L==='Rusă'?'ru':(L==='Română'||!L)?'ro':'en';
+  document.getElementById('postrec-sub').textContent=pat.name+' · '+p.itemName;
+  document.getElementById('postrec-note').textContent=(L==='Italiană'||L==='Altă limbă')?'Limba pacientului ('+L+') nu are text predefinit — am ales engleza; poți schimba limba.':'';
+  buildPostRecMessage();
+  document.getElementById('postrec-send').style.display=pat.phone?'':'none';
+  var m=document.getElementById('postrec-modal');m.classList.remove('hidden');m.style.display='flex';
+}
+function buildPostRecMessage(){
+  if(!postRecCurrent) return;
+  var lang=document.getElementById('postrec-lang').value;
+  var data=RECOMMENDATIONS_DATA[lang]||RECOMMENDATIONS_DATA.ro;
+  var cat=data[postRecCurrent.cat];if(!cat) return;
+  var fn=(postRecCurrent.pat.name||'').split(' ').slice(-1)[0];
+  var head={ro:'Bună ziua, '+fn+'! Vă mulțumim că ați ales Parodontal Clinic. Recomandările după procedură ('+cat.category.replace(/^[^\wА-Яа-я]+/,'')+'):',
+    ru:'Здравствуйте, '+fn+'! Спасибо, что выбрали Parodontal Clinic. Рекомендации после процедуры ('+cat.category.replace(/^[^\wА-Яа-я]+/,'')+'):',
+    en:'Hello '+fn+'! Thank you for choosing Parodontal Clinic. Your aftercare instructions ('+cat.category.replace(/^[^\wА-Яа-я]+/,'')+'):'}[lang];
+  var foot={ro:'Pentru orice întrebare ne puteți contacta: +373 78 766 688. Vă dorim însănătoșire rapidă!',
+    ru:'По любым вопросам звоните: +373 78 766 688. Желаем скорейшего выздоровления!',
+    en:'For any questions please call us: +373 78 766 688. We wish you a quick recovery!'}[lang];
+  document.getElementById('postrec-text').value=head+'\n\n'+cat.items.map(function(r,i){return (i+1)+'. '+r;}).join('\n')+'\n\n'+foot;
+}
+function sendPostRec(){
+  if(!postRecCurrent||!postRecCurrent.pat.phone) return;
+  var msg=document.getElementById('postrec-text').value;
+  var phone=postRecCurrent.pat.phone.replace(/[^0-9]/g,'');
+  window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank');
+  closePostRecModal();
+}
+function copyPostRec(){
+  navigator.clipboard.writeText(document.getElementById('postrec-text').value).then(function(){showNotif('✓ Mesaj copiat!');});
+}
+function closePostRecModal(){
+  var m=document.getElementById('postrec-modal');m.classList.add('hidden');m.style.display='none';
+  postRecCurrent=null;
+}
+
 // ---- END AUTO REMINDER ----
 
 async function toggleDone(itemId){
@@ -2620,7 +2717,8 @@ async function toggleDone(itemId){
   if(receiptPatientsWithBons&&receiptPatientsWithBons.length) loadReceiptPatients();
   // Check if we need to propose auto-reminder (only when marking as done)
   if(newDone && itemName && state.selectedPatientId){
-    checkAutoReminder(itemName, state.selectedPatientId, itemId);
+    var opened=checkAutoReminder(itemName, state.selectedPatientId, itemId);
+    queuePostRec(itemName, state.selectedPatientId, opened);
   }
 }
 
