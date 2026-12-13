@@ -195,9 +195,6 @@ tr:last-child td{border-bottom:none}
     </button>
 
 
-    <button class="sidebar-btn" id="sbtn-dashboard" onclick="switchTab('dashboard')">
-      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard
-    </button>
     <button class="sidebar-btn" id="sbtn-debts" onclick="switchTab('debts')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Datorii
     </button>
@@ -275,7 +272,6 @@ tr:last-child td{border-bottom:none}
 
 
 
-      <button class="tab-btn" id="tab-btn-dashboard" onclick="switchTab('dashboard')">📊 Dashboard</button>
       <button class="tab-btn" id="tab-btn-debts" onclick="switchTab('debts')">💳 Datorii</button>
       <button class="tab-btn" id="tab-btn-reports" onclick="switchTab('reports')">📈 Raport &amp; date</button>
       <button class="tab-btn" id="tab-btn-reminders" onclick="switchTab('reminders')" style="position:relative">
@@ -866,22 +862,6 @@ tr:last-child td{border-bottom:none}
       <div id="reports-body"><div class="loading">Se încarcă...</div></div>
     </div>
     <!-- END RAPOARTE TAB -->
-
-    <!-- DASHBOARD TAB -->
-    <div id="tab-dashboard" class="tab-content">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📊 Dashboard statistici</h2>
-        <select id="dash-period" onchange="renderDashboard()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0">
-          <option value="month">Luna curentă</option>
-          <option value="30">Ultimele 30 zile</option>
-          <option value="90">Ultimele 3 luni</option>
-          <option value="365">Ultimul an</option>
-          <option value="all">Total</option>
-        </select>
-      </div>
-      <div id="dash-body"><div class="loading">Se încarcă...</div></div>
-    </div>
-    <!-- END DASHBOARD TAB -->
 
     <!-- TRASH TAB -->
     <div id="tab-trash" class="tab-content">
@@ -3184,7 +3164,6 @@ function switchTab(tab){
   if(tab==='reminders'){populateReminderPatientSelect();loadReminders();}
   if(tab==='receipt') loadReceiptPatients();
   if(tab==='trash') renderTrash();
-  if(tab==='dashboard') renderDashboard();
   if(tab==='debts') loadDebtReport();
   if(tab==='reports') renderReports();
   if(tab==='recommendations') renderRecommendations();
@@ -3239,56 +3218,6 @@ async function deleteVisitNote(nid){
 }
 
 // ---- DASHBOARD ----
-async function renderDashboard(){
-  var body=document.getElementById('dash-body');
-  body.innerHTML='<div class="loading">Se încarcă...</div>';
-  var per=document.getElementById('dash-period').value;
-  var from=null,now=new Date();
-  if(per==='month') from=new Date(now.getFullYear(),now.getMonth(),1);
-  else if(per!=='all') from=new Date(now.getTime()-parseInt(per,10)*86400000);
-  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,name,price,done,done_at,done_by,stage_id,receipt_deleted').eq('done',true);});
-  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});
-  var stMap={};(stages||[]).forEach(function(x){stMap[x.id]=x;});
-  var inP=function(dt){return !from||(dt&&new Date(dt)>=from);};
-  var done=(items||[]).filter(function(it){return !it.receipt_deleted&&inP(it.done_at);});
-  var revenue=0,byDoc={},byProc={},patSet={};
-  done.forEach(function(it){
-    var st=stMap[it.stage_id]||{};
-    var v=Math.round((it.price||0)*(1-(st.discount||0)/100));
-    revenue+=v;
-    var d=it.done_by||'Nespecificat';byDoc[d]=(byDoc[d]||0)+v;
-    var n=it.name||'—';byProc[n]=(byProc[n]||{c:0,v:0});byProc[n].c++;byProc[n].v+=v;
-    if(st.patient_id) patSet[st.patient_id]=1;
-  });
-  var newPats=state.patients.filter(function(p){return inP(p.created_at);}).length;
-  var debt=Object.values(state_patientDebts).reduce(function(a,b){return a+b;},0);
-  var debtors=Object.keys(state_patientDebts).filter(function(k){return state_patientDebts[k]>0;}).length;
-  function card(l,v){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px">'+v+'</div></div>';}
-  function bars(obj,isMoney){
-    var arr=Object.keys(obj).map(function(k){return {k:k,v:isMoney?obj[k]:obj[k].c,sub:isMoney?'':fmt(obj[k].v)};}).sort(function(a,b){return b.v-a.v;}).slice(0,8);
-    if(!arr.length) return '<div style="color:#94a3b8;font-size:13px">Nicio dată în perioada aleasă.</div>';
-    var max=arr[0].v||1;
-    return arr.map(function(a){
-      return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(a.k)+'</span><b>'+(isMoney?fmt(a.v):a.v+'×')+'</b></div>'
-        +'<div style="height:8px;background:#e2e8f0;border-radius:4px"><div style="height:8px;width:'+Math.round(a.v/max*100)+'%;background:#0c3560;border-radius:4px"></div></div></div>';
-    }).join('');
-  }
-  body.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">'
-    +card('Pacienți totali',state.patients.length)
-    +card('Pacienți noi',newPats)
-    +card('Pacienți tratați',Object.keys(patSet).length)
-    +card('Proceduri efectuate',done.length)
-    +card('Valoare proceduri efectuate',fmt(revenue))
-    +card('Datorii totale ('+debtors+' pacienți)','<span style="color:#dc2626">'+fmt(debt)+'</span>')
-    +'</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">'
-    +'<div class="card" style="padding:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Venituri pe medic</div>'+bars(byDoc,true)+'</div>'
-    +'<div class="card" style="padding:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Proceduri frecvente</div>'+bars(byProc,false)+'</div>'
-    +'</div>';
-}
-
-
-
 // Fetch all rows (Supabase caps responses at 1000) by paging with a stable order
 async function fetchAllRows(make){
   var out=[],from=0,step=1000;
