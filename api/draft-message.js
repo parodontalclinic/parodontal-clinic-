@@ -21,8 +21,15 @@ module.exports = async function handler(req, res) {
   const note = String(b.note || '').slice(0, 300);
   const doctor = String(b.doctor || '').slice(0, 60);
   const language = LANGS[b.language] || 'Romanian';
+  const kind = b.kind === 'debt' ? 'debt' : 'reminder';
+  const amount = Number(b.amount) || 0;
 
-  const prompt = `Write a short, warm WhatsApp message from Parodontal Clinic (Chișinău, str. Nicolai Zelinski 15/3, tel +373 78 766 688) to a patient.
+  const debtPrompt = `Write a short, polite and respectful WhatsApp message from Parodontal Clinic (Chișinău, tel +373 78 766 688) to a patient about an outstanding balance of ${amount} MDL for completed dental treatment.
+Language: ${language}
+Patient first name: ${firstName}
+Rules: 2-4 sentences, courteous, never threatening or accusatory, mention the exact amount, ask the patient to settle it or contact the clinic to agree on a payment arrangement, thank them. No medical details. Output only the message text.`;
+
+  const prompt = kind === 'debt' ? debtPrompt : `Write a short, warm WhatsApp message from Parodontal Clinic (Chișinău, str. Nicolai Zelinski 15/3, tel +373 78 766 688) to a patient.
 Language: ${language}
 Patient first name: ${firstName}
 Reason: ${type}
