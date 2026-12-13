@@ -195,6 +195,9 @@ tr:last-child td{border-bottom:none}
     </button>
 
 
+    <button class="sidebar-btn" id="sbtn-dashboard" onclick="switchTab('dashboard')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard
+    </button>
     <button class="sidebar-btn" id="sbtn-procedures" onclick="switchTab('procedures')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg>Price List
     </button>
@@ -266,6 +269,7 @@ tr:last-child td{border-bottom:none}
 
 
 
+      <button class="tab-btn" id="tab-btn-dashboard" onclick="switchTab('dashboard')">📊 Dashboard</button>
       <button class="tab-btn" id="tab-btn-reminders" onclick="switchTab('reminders')" style="position:relative">
         🔔 Notificări
         <span id="reminder-badge-top" class="hidden" style="position:absolute;top:4px;right:6px;background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:999px;padding:1px 5px"></span>
@@ -464,6 +468,27 @@ tr:last-child td{border-bottom:none}
               <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
               Export PDF
             </button>
+          </div>
+
+          <!-- FISA MEDICALA -->
+          <div id="med-section" class="hidden" style="margin-top:20px;border-top:1px solid #e2e8f0;padding-top:16px">
+            <div style="font-size:14px;font-weight:600;color:#0c3560;margin-bottom:10px">🩺 Fișa medicală</div>
+            <label style="font-size:12px;color:#64748b">Alergii</label>
+            <textarea id="med-allergies" rows="2" placeholder="ex: penicilină, anestezice..." style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:13px;font-family:inherit;margin-bottom:8px"></textarea>
+            <label style="font-size:12px;color:#64748b">Boli cronice</label>
+            <textarea id="med-chronic" rows="2" placeholder="ex: diabet, hipertensiune..." style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:13px;font-family:inherit;margin-bottom:8px"></textarea>
+            <label style="font-size:12px;color:#64748b">Medicamente administrate</label>
+            <textarea id="med-meds" rows="2" placeholder="ex: anticoagulante..." style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:13px;font-family:inherit"></textarea>
+            <div style="display:flex;justify-content:flex-end;margin-top:6px">
+              <button class="btn btn-primary" onclick="saveMedicalRecord()" style="padding:6px 16px;font-size:12px">Salvează fișa</button>
+            </div>
+            <div style="font-size:13px;font-weight:600;color:#0c3560;margin:14px 0 6px">Observații pe vizită</div>
+            <div style="display:flex;gap:6px;margin-bottom:8px">
+              <input id="visit-date" type="date" style="width:150px;border:1px solid #e2e8f0;border-radius:8px;padding:6px;font-size:13px">
+              <input id="visit-note" placeholder="Observație la vizită..." style="flex:1;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:13px">
+              <button class="btn btn-primary" onclick="addVisitNote()" style="padding:6px 14px;font-size:12px">+ Adaugă</button>
+            </div>
+            <div id="visit-notes-list"></div>
           </div>
 
           <!-- OBSERVATII -->
@@ -802,6 +827,22 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
+    <!-- DASHBOARD TAB -->
+    <div id="tab-dashboard" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📊 Dashboard statistici</h2>
+        <select id="dash-period" onchange="renderDashboard()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0">
+          <option value="month">Luna curentă</option>
+          <option value="30">Ultimele 30 zile</option>
+          <option value="90">Ultimele 3 luni</option>
+          <option value="365">Ultimul an</option>
+          <option value="all">Total</option>
+        </select>
+      </div>
+      <div id="dash-body"><div class="loading">Se încarcă...</div></div>
+    </div>
+    <!-- END DASHBOARD TAB -->
+
     <!-- TRASH TAB -->
     <div id="tab-trash" class="tab-content">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
@@ -962,6 +1003,7 @@ tr:last-child td{border-bottom:none}
           <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px">Template-uri rapide</div>
           <div id="wa-templates" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"></div>
           <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:6px">Mesaj personalizat</div>
+          <button id="wa-ai-btn" onclick="draftWaWithAI()" style="margin-bottom:6px;font-size:12px;padding:5px 12px;border-radius:7px;border:1.5px solid #0c3560;background:#fff;color:#0c3560;font-weight:600;cursor:pointer">✨ Redactează din nou cu AI</button>
           <textarea id="wa-custom-msg" rows="4" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;outline:none" placeholder="Scrie un mesaj personalizat..."></textarea>
           <button onclick="sendWaMessage()" style="margin-top:10px;width:100%;padding:12px;border-radius:8px;border:none;background:#25d366;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.118 1.528 5.855L.057 23.882l6.186-1.448A11.934 11.934 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.891 0-3.667-.502-5.2-1.378l-.374-.217-3.876.907.946-3.773-.24-.388A9.96 9.96 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
@@ -2172,8 +2214,12 @@ function renderTreatment(){
     ?'Plan pentru: <strong>'+esc(pat.name)+'</strong>'+(doctor?' &nbsp;|&nbsp; Medic: <strong>'+esc(doctor)+'</strong>':'')
     :'Selectează un pacient';
   var notesEl=document.getElementById('plan-patient-notes');
-  if(pat && pat.notes && pat.notes.trim()){
-    notesEl.innerHTML='⚠ Observații: '+esc(pat.notes.trim());
+  var alertParts=[];
+  if(pat&&pat.allergies&&pat.allergies.trim()) alertParts.push('⚠ Alergii: '+esc(pat.allergies.trim()));
+  if(pat&&pat.chronic_diseases&&pat.chronic_diseases.trim()) alertParts.push('Boli cronice: '+esc(pat.chronic_diseases.trim()));
+  if(pat && pat.notes && pat.notes.trim()) alertParts.push('⚠ Observații: '+esc(pat.notes.trim()));
+  if(alertParts.length){
+    notesEl.innerHTML=alertParts.join('<br>');
     notesEl.classList.remove('hidden');
   } else {
     notesEl.classList.add('hidden');
@@ -2183,6 +2229,20 @@ function renderTreatment(){
   var docsSection=document.getElementById('docs-section');
   var pdfBtnSection=document.getElementById('pdf-btn-section');
   var notesEditor=document.getElementById('notes-editor');
+  var medSection=document.getElementById('med-section');
+  if(medSection){
+    if(pat){
+      medSection.classList.remove('hidden');
+      if(medSection.dataset.pid!==pat.id){
+        medSection.dataset.pid=pat.id;
+        document.getElementById('med-allergies').value=pat.allergies||'';
+        document.getElementById('med-chronic').value=pat.chronic_diseases||'';
+        document.getElementById('med-meds').value=pat.medications||'';
+        document.getElementById('visit-date').value=new Date().toISOString().slice(0,10);
+        loadVisitNotes(pat.id);
+      }
+    } else medSection.classList.add('hidden');
+  }
   if(pat){
     if(notesSection) notesSection.classList.remove('hidden');
     if(docsSection) docsSection.classList.remove('hidden');
@@ -2986,6 +3046,7 @@ function switchTab(tab){
   if(tab==='reminders'){populateReminderPatientSelect();loadReminders();}
   if(tab==='receipt') loadReceiptPatients();
   if(tab==='trash') renderTrash();
+  if(tab==='dashboard') renderDashboard();
   if(tab==='recommendations') renderRecommendations();
 
   if(tab==='calendar'){
@@ -2993,6 +3054,97 @@ function switchTab(tab){
       if(gcal_accessToken) syncFromGoogle();
     });
   }
+}
+
+
+// ---- FISA MEDICALA ----
+async function saveMedicalRecord(){
+  var id=state.selectedPatientId;if(!id)return;
+  var upd={allergies:document.getElementById('med-allergies').value.trim(),
+    chronic_diseases:document.getElementById('med-chronic').value.trim(),
+    medications:document.getElementById('med-meds').value.trim()};
+  var{error}=await sb.from('patients').update(upd).eq('id',id);
+  if(error){showNotif('Eroare: '+error.message+' (rulează SQL-ul pentru fișa medicală)',false);return;}
+  var pat=state.patients.find(function(p){return p.id===id;});
+  if(pat) Object.assign(pat,upd);
+  renderTreatment();
+  showNotif('✓ Fișa medicală salvată!');
+}
+async function loadVisitNotes(patId){
+  var el=document.getElementById('visit-notes-list');if(!el)return;
+  var{data,error}=await sb.from('visit_notes').select('*').eq('patient_id',patId).order('visit_date',{ascending:false}).order('created_at',{ascending:false});
+  if(error){el.innerHTML='<div style="font-size:12px;color:#94a3b8">Tabelul visit_notes nu există încă.</div>';return;}
+  if(!data||!data.length){el.innerHTML='<div style="font-size:12px;color:#94a3b8">Nicio observație.</div>';return;}
+  el.innerHTML=data.map(function(n){
+    var d=n.visit_date?new Date(n.visit_date).toLocaleDateString('ro-RO'):'';
+    return '<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:13px">'
+      +'<span style="color:#64748b;white-space:nowrap">'+d+'</span>'
+      +'<span style="flex:1">'+esc(n.note||'')+(n.doctor?' <em style="color:#94a3b8">— '+esc(n.doctor)+'</em>':'')+'</span>'
+      +'<button onclick="deleteVisitNote(\''+n.id+'\')" style="border:none;background:none;color:#dc2626;cursor:pointer">✕</button></div>';
+  }).join('');
+}
+async function addVisitNote(){
+  var id=state.selectedPatientId;if(!id)return;
+  var note=document.getElementById('visit-note').value.trim();
+  if(!note){showNotif('Scrie observația!',false);return;}
+  var date=document.getElementById('visit-date').value||new Date().toISOString().slice(0,10);
+  var{error}=await sb.from('visit_notes').insert([{patient_id:id,note:note,visit_date:date,doctor:getDoctor()||null}]);
+  if(error){showNotif('Eroare: '+error.message,false);return;}
+  document.getElementById('visit-note').value='';
+  loadVisitNotes(id);
+}
+async function deleteVisitNote(nid){
+  await sb.from('visit_notes').delete().eq('id',nid);
+  if(state.selectedPatientId) loadVisitNotes(state.selectedPatientId);
+}
+
+// ---- DASHBOARD ----
+async function renderDashboard(){
+  var body=document.getElementById('dash-body');
+  body.innerHTML='<div class="loading">Se încarcă...</div>';
+  var per=document.getElementById('dash-period').value;
+  var from=null,now=new Date();
+  if(per==='month') from=new Date(now.getFullYear(),now.getMonth(),1);
+  else if(per!=='all') from=new Date(now.getTime()-parseInt(per,10)*86400000);
+  var{data:items}=await sb.from('stage_items').select('name,price,done,done_at,done_by,stage_id,receipt_deleted').eq('done',true);
+  var{data:stages}=await sb.from('stages').select('id,patient_id,discount');
+  var stMap={};(stages||[]).forEach(function(x){stMap[x.id]=x;});
+  var inP=function(dt){return !from||(dt&&new Date(dt)>=from);};
+  var done=(items||[]).filter(function(it){return !it.receipt_deleted&&inP(it.done_at);});
+  var revenue=0,byDoc={},byProc={},patSet={};
+  done.forEach(function(it){
+    var st=stMap[it.stage_id]||{};
+    var v=Math.round((it.price||0)*(1-(st.discount||0)/100));
+    revenue+=v;
+    var d=it.done_by||'Nespecificat';byDoc[d]=(byDoc[d]||0)+v;
+    var n=it.name||'—';byProc[n]=(byProc[n]||{c:0,v:0});byProc[n].c++;byProc[n].v+=v;
+    if(st.patient_id) patSet[st.patient_id]=1;
+  });
+  var newPats=state.patients.filter(function(p){return inP(p.created_at);}).length;
+  var debt=Object.values(state_patientDebts).reduce(function(a,b){return a+b;},0);
+  var debtors=Object.keys(state_patientDebts).filter(function(k){return state_patientDebts[k]>0;}).length;
+  function card(l,v){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px">'+v+'</div></div>';}
+  function bars(obj,isMoney){
+    var arr=Object.keys(obj).map(function(k){return {k:k,v:isMoney?obj[k]:obj[k].c,sub:isMoney?'':fmt(obj[k].v)};}).sort(function(a,b){return b.v-a.v;}).slice(0,8);
+    if(!arr.length) return '<div style="color:#94a3b8;font-size:13px">Nicio dată în perioada aleasă.</div>';
+    var max=arr[0].v||1;
+    return arr.map(function(a){
+      return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(a.k)+'</span><b>'+(isMoney?fmt(a.v):a.v+'×')+'</b></div>'
+        +'<div style="height:8px;background:#e2e8f0;border-radius:4px"><div style="height:8px;width:'+Math.round(a.v/max*100)+'%;background:#0c3560;border-radius:4px"></div></div></div>';
+    }).join('');
+  }
+  body.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">'
+    +card('Pacienți totali',state.patients.length)
+    +card('Pacienți noi',newPats)
+    +card('Pacienți tratați',Object.keys(patSet).length)
+    +card('Proceduri efectuate',done.length)
+    +card('Valoare proceduri efectuate',fmt(revenue))
+    +card('Datorii totale ('+debtors+' pacienți)','<span style="color:#dc2626">'+fmt(debt)+'</span>')
+    +'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">'
+    +'<div class="card" style="padding:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Venituri pe medic</div>'+bars(byDoc,true)+'</div>'
+    +'<div class="card" style="padding:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Proceduri frecvente</div>'+bars(byProc,false)+'</div>'
+    +'</div>';
 }
 
 // ---- DOCUMENTE + OBSERVATII ----
@@ -3820,7 +3972,7 @@ function renderRemindersList(){
       actions+='<button class="btn" onclick="setReminderStatus(\''+r.id+'\',\'active\')" style="font-size:11px;padding:4px 10px">↩ Resetează</button>';
     actions+='<button class="btn" onclick="openReschedule(\''+r.id+'\')" style="font-size:11px;padding:4px 10px">🔄 Reprogramează</button>';
     if(pat.phone)
-      actions+='<button onclick="openWaModal(\''+r.patient_id+'\')" style="font-size:11px;padding:4px 10px;border-radius:7px;border:1.5px solid #25d366;background:#f0fdf4;color:#16a34a;font-weight:600;cursor:pointer">💬 WhatsApp</button>';
+      actions+='<button onclick="openWaModal(\''+r.patient_id+'\',\''+r.id+'\')" style="font-size:11px;padding:4px 10px;border-radius:7px;border:1.5px solid #25d366;background:#f0fdf4;color:#16a34a;font-weight:600;cursor:pointer">✨💬 Mesaj WhatsApp</button>';
     actions+='<button class="btn btn-danger" onclick="deleteReminder(\''+r.id+'\')" style="font-size:11px;padding:4px 10px">Șterge</button>';
     actions+='</div></div>';
 
@@ -5033,8 +5185,10 @@ var WA_TEMPLATES=[
   }
 ];
 
-async function openWaModal(patientId){
+var wa_reminderId=null;
+async function openWaModal(patientId,reminderId){
   wa_patientId=patientId;
+  wa_reminderId=reminderId||null;
   var pat=state.patients.find(function(p){return p.id===patientId;});
   if(!pat) return;
   // Load debts if needed
@@ -5052,6 +5206,40 @@ async function openWaModal(patientId){
   }).join('');
   var modal=document.getElementById('wa-modal');
   modal.classList.remove('hidden');modal.style.display='flex';
+  var aib=document.getElementById('wa-ai-btn');if(aib)aib.style.display=wa_reminderId?'':'none';
+  if(wa_reminderId) draftWaWithAI();
+}
+
+function aiFallbackMessage(pat,rem){
+  var fn=(pat.name||'').split(' ').slice(-1)[0]||pat.name||'';
+  var L=pat.language||'Română';
+  var t=(rem&&rem.type)||'';
+  if(L==='Rusă') return 'Здравствуйте, '+fn+'! Это Parodontal Clinic. Напоминаем: '+t+'. Будем рады записать вас на удобное время. Звоните +373 78 766 688.';
+  if(L==='Engleză') return 'Hello '+fn+'! This is Parodontal Clinic. A reminder regarding: '+t+'. We would be happy to schedule a visit at a convenient time. Call +373 78 766 688.';
+  if(L==='Italiană') return 'Buongiorno '+fn+'! Siamo la Parodontal Clinic. Promemoria: '+t+'. Saremo lieti di fissare una visita. Tel. +373 78 766 688.';
+  return 'Bună ziua, '+fn+'! Vă scriem de la Parodontal Clinic. Vă reamintim: '+t+'. Vă așteptăm cu drag pentru o programare. Tel. +373 78 766 688.';
+}
+
+async function draftWaWithAI(){
+  var pat=state.patients.find(function(p){return p.id===wa_patientId;});
+  var rem=state_reminders.find(function(r){return r.id===wa_reminderId;});
+  if(!pat||!rem) return;
+  var box=document.getElementById('wa-custom-msg');
+  box.value='✨ Se redactează mesajul...';
+  try{
+    var sess=(await sb.auth.getSession()).data.session;
+    var resp=await fetch('/api/draft-message',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+(sess?sess.access_token:'')},
+      body:JSON.stringify({firstName:(pat.name||'').split(' ').slice(-1)[0],type:rem.type,note:rem.note||'',language:pat.language||'Română',doctor:pat.doctor||''})
+    });
+    var j=await resp.json();
+    if(!resp.ok||!j.message) throw new Error(j.error||'eroare');
+    box.value=j.message;
+  }catch(e){
+    box.value=aiFallbackMessage(pat,rem);
+    showNotif('AI indisponibil — am folosit mesajul-șablon.',false);
+  }
 }
 
 function selectWaTemplate(idx){
