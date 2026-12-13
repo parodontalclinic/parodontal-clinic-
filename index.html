@@ -1788,10 +1788,10 @@ var state_patientDebts={}; // patientId -> debt amount
 async function loadPatientDebts(){
   state_patientDebts={};
   // Get ALL done stage_items with partial OR unpaid status
-  var{data:items}=await sb.from('stage_items')
+  var items=await fetchAllRows(function(){return sb.from('stage_items')
     .select('id,price,payment_status,paid_amount,receipt_deleted,stage_id,done_at')
     .eq('done',true)
-    .in('payment_status',['partial','unpaid']);
+    .in('payment_status',['partial','unpaid']);});
   if(!items||!items.length) return;
 
   // Filter out deleted receipts (null counts as not deleted)
@@ -1800,7 +1800,7 @@ async function loadPatientDebts(){
 
   // Get stage->patient mapping
   var stageIds=[...new Set(items.map(function(it){return it.stage_id;}))];
-  var{data:stages}=await sb.from('stages').select('id,patient_id,discount').in('id',stageIds);
+  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});
   if(!stages) return;
   var stageMap={};
   stages.forEach(function(s){stageMap[s.id]=s;});
@@ -3130,8 +3130,8 @@ async function renderDashboard(){
   var from=null,now=new Date();
   if(per==='month') from=new Date(now.getFullYear(),now.getMonth(),1);
   else if(per!=='all') from=new Date(now.getTime()-parseInt(per,10)*86400000);
-  var{data:items}=await sb.from('stage_items').select('name,price,done,done_at,done_by,stage_id,receipt_deleted').eq('done',true);
-  var{data:stages}=await sb.from('stages').select('id,patient_id,discount');
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,name,price,done,done_at,done_by,stage_id,receipt_deleted').eq('done',true);});
+  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});
   var stMap={};(stages||[]).forEach(function(x){stMap[x.id]=x;});
   var inP=function(dt){return !from||(dt&&new Date(dt)>=from);};
   var done=(items||[]).filter(function(it){return !it.receipt_deleted&&inP(it.done_at);});
@@ -3172,16 +3172,30 @@ async function renderDashboard(){
 }
 
 
+
+// Fetch all rows (Supabase caps responses at 1000) by paging with a stable order
+async function fetchAllRows(make){
+  var out=[],from=0,step=1000;
+  while(true){
+    var res=await make().order('id').range(from,from+step-1);
+    if(res.error){console.error(res.error);break;}
+    var rows=res.data||[];
+    out=out.concat(rows);
+    if(rows.length<step) break;
+    from+=step;
+  }
+  return out;
+}
 // ---- AGENT FINANCIAR ----
 var debtRows=[];
 async function loadDebtReport(){
   var body=document.getElementById('debt-body');
   body.innerHTML='<div class="loading">Se încarcă...</div>';
-  var{data:items}=await sb.from('stage_items').select('id,price,payment_status,paid_amount,receipt_deleted,stage_id,done_at').eq('done',true).in('payment_status',['partial','unpaid']);
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,price,payment_status,paid_amount,receipt_deleted,stage_id,done_at').eq('done',true).in('payment_status',['partial','unpaid']);});
   items=(items||[]).filter(function(it){return !it.receipt_deleted;});
   var ids=[...new Set(items.map(function(it){return it.stage_id;}))];
   var stMap={};
-  if(ids.length){var{data:stages}=await sb.from('stages').select('id,patient_id,discount').in('id',ids);(stages||[]).forEach(function(x){stMap[x.id]=x;});}
+  if(ids.length){var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});(stages||[]).forEach(function(x){stMap[x.id]=x;});}
   function sk(dt){if(!dt)return 'unknown';var d=new Date(dt);var m=d.getMinutes()<30?0:30;return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+' '+d.getHours()+':'+m;}
   var sess={};
   items.forEach(function(it){
@@ -3262,11 +3276,11 @@ async function settleAllDebts(){
   if(!debtRows.length){showNotif('Nu există datorii de marcat.',false);return;}
   var total=debtRows.reduce(function(a,r){return a+r.debt;},0);
   if(!confirm('Marchezi ca ACHITATE toate datoriile existente?\n\n'+debtRows.length+' pacienți, total '+fmt(total)+'.\n\nAcțiunea nu poate fi anulată automat.')) return;
-  var{data:items}=await sb.from('stage_items').select('id,price,stage_id,done_at').eq('done',true).in('payment_status',['partial','unpaid']);
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,price,stage_id,done_at').eq('done',true).in('payment_status',['partial','unpaid']);});
   items=items||[];
   var ids=[...new Set(items.map(function(it){return it.stage_id;}))];
   var stMap={};
-  if(ids.length){var{data:stages}=await sb.from('stages').select('id,patient_id,discount').in('id',ids);(stages||[]).forEach(function(x){stMap[x.id]=x;});}
+  if(ids.length){var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});(stages||[]).forEach(function(x){stMap[x.id]=x;});}
   function sk(dt){if(!dt)return 'unknown';var d=new Date(dt);var m=d.getMinutes()<30?0:30;return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+' '+d.getHours()+':'+m;}
   var groups={};
   items.forEach(function(it){
@@ -3482,15 +3496,24 @@ var receiptPatientsWithBons=[];
 var selectedReceiptPatientId=null;
 
 async function loadReceiptPatients(){
-  // Load only patients that have done stage_items (receipts)
-  var{data:doneItems}=await sb.from('stage_items')
-    .select('stage_id,stages!inner(patient_id)')
-    .eq('done',true)
-    .eq('receipt_deleted',false);
+  // Patients that have done stage_items (receipts).
+  // Paginated (Supabase returns max 1000 rows) and includes receipt_deleted = NULL.
   var patIds=new Set();
-  (doneItems||[]).forEach(function(it){
-    if(it.stages&&it.stages.patient_id) patIds.add(it.stages.patient_id);
-  });
+  var from=0,step=1000;
+  while(true){
+    var{data:rows,error}=await sb.from('stage_items')
+      .select('id,stages!inner(patient_id)')
+      .eq('done',true)
+      .or('receipt_deleted.is.null,receipt_deleted.eq.false')
+      .order('id')
+      .range(from,from+step-1);
+    if(error){console.error(error);break;}
+    (rows||[]).forEach(function(it){
+      if(it.stages&&it.stages.patient_id) patIds.add(it.stages.patient_id);
+    });
+    if(!rows||rows.length<step) break;
+    from+=step;
+  }
   receiptPatientsWithBons=state.patients.filter(function(p){return patIds.has(p.id);});
   renderReceiptPatientList('');
 }
@@ -3504,7 +3527,7 @@ function renderReceiptPatientList(q){
   var el=document.getElementById('receipt-patient-list');
   if(!el) return;
   var list=receiptPatientsWithBons.filter(function(p){
-    return !q||(p.name||'').toLowerCase().includes(q)||(p.phone||'').toLowerCase().includes(q);
+    return !q||(p.name||'').toLowerCase().includes(q)||(p.phone||'').toLowerCase().includes(q)||(p.card_number||'').toString().toLowerCase().includes(q);
   });
   if(!list.length){
     el.innerHTML='<div style="color:#94a3b8;font-size:13px;padding:8px">'+(q?'Niciun rezultat.':'Niciun pacient cu bonuri.')+'</div>';
@@ -3527,7 +3550,7 @@ async function removePatientFromReceipts(patId, patName){
   var{data:stages}=await sb.from('stages').select('id').eq('patient_id',patId);
   var count=0;
   for(var s of (stages||[])){
-    var{data:items}=await sb.from('stage_items').select('*').eq('stage_id',s.id).eq('done',true).eq('receipt_deleted',false);
+    var{data:items}=await sb.from('stage_items').select('*').eq('stage_id',s.id).eq('done',true).or('receipt_deleted.is.null,receipt_deleted.eq.false');
     if(items&&items.length){
       var ids=items.map(function(it){return it.id;});
       // Save to trash as receipt type
