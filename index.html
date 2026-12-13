@@ -843,6 +843,7 @@ tr:last-child td{border-bottom:none}
           <input id="debt-search" oninput="renderDebtReport()" placeholder="🔍 Nume, telefon, cartelă..." style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0;width:220px">
           <button class="btn" onclick="copyDebtReport()" style="font-size:12px">📋 Copiază raportul</button>
           <button class="btn" onclick="loadDebtReport()" style="font-size:12px">🔄 Actualizează</button>
+          <button class="btn btn-danger" onclick="settleAllDebts()" style="font-size:12px">✓ Marchează toate datoriile ca achitate</button>
         </div>
       </div>
       <div id="debt-body"><div class="loading">Se încarcă...</div></div>
@@ -3248,6 +3249,38 @@ function renderDebtReport(){
   }).join('');
   body.innerHTML=html;
 }
+
+async function settleAllDebts(){
+  if(!debtRows.length){showNotif('Nu există datorii de marcat.',false);return;}
+  var total=debtRows.reduce(function(a,r){return a+r.debt;},0);
+  if(!confirm('Marchezi ca ACHITATE toate datoriile existente?\n\n'+debtRows.length+' pacienți, total '+fmt(total)+'.\n\nAcțiunea nu poate fi anulată automat.')) return;
+  var{data:items}=await sb.from('stage_items').select('id,price,stage_id,done_at').eq('done',true).in('payment_status',['partial','unpaid']);
+  items=items||[];
+  var ids=[...new Set(items.map(function(it){return it.stage_id;}))];
+  var stMap={};
+  if(ids.length){var{data:stages}=await sb.from('stages').select('id,patient_id,discount').in('id',ids);(stages||[]).forEach(function(x){stMap[x.id]=x;});}
+  function sk(dt){if(!dt)return 'unknown';var d=new Date(dt);var m=d.getMinutes()<30?0:30;return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+' '+d.getHours()+':'+m;}
+  var groups={};
+  items.forEach(function(it){
+    var st=stMap[it.stage_id];if(!st)return;
+    var k=st.patient_id+'|'+sk(it.done_at);
+    (groups[k]=groups[k]||{total:0,ids:[]});
+    groups[k].total+=Math.round((it.price||0)*(1-(st.discount||0)/100));
+    groups[k].ids.push(it.id);
+  });
+  var n=0;
+  for(var k in groups){
+    var g=groups[k];
+    var{error}=await sb.from('stage_items').update({payment_status:'paid',paid_amount:g.total}).in('id',g.ids);
+    if(error){showNotif('Eroare: '+error.message,false);return;}
+    n+=g.ids.length;
+  }
+  await loadPatientDebts();
+  renderPatients();
+  await loadDebtReport();
+  showNotif('✓ '+n+' proceduri marcate ca achitate. Se pornește de la zero!');
+}
+
 function sendDebtReminder(pid){
   var r=debtRows.find(function(x){return x.pid===pid;});if(!r)return;
   openWaModal(pid,null,{kind:'debt',amount:r.debt,type:'Reamintire plată restantă',note:'Sumă restantă: '+fmt(r.debt)+' pentru tratamentul efectuat'});
