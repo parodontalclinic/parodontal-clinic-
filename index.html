@@ -201,6 +201,15 @@ tr:last-child td{border-bottom:none}
     <button class="sidebar-btn" id="sbtn-debts" onclick="switchTab('debts')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Datorii
     </button>
+    <button class="sidebar-btn" id="sbtn-weekly" onclick="switchTab('weekly')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Raport & date
+    </button>
+    <button class="sidebar-btn" id="sbtn-reports" onclick="switchTab('reports')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 16V12M12 16V8M16 16v-3"/></svg>Rapoarte
+    </button>
+    <button class="sidebar-btn" id="sbtn-report" onclick="switchTab('report')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Raport &amp; date
+    </button>
     <button class="sidebar-btn" id="sbtn-procedures" onclick="switchTab('procedures')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg>Price List
     </button>
@@ -274,6 +283,9 @@ tr:last-child td{border-bottom:none}
 
       <button class="tab-btn" id="tab-btn-dashboard" onclick="switchTab('dashboard')">📊 Dashboard</button>
       <button class="tab-btn" id="tab-btn-debts" onclick="switchTab('debts')">💳 Datorii</button>
+      <button class="tab-btn" id="tab-btn-weekly" onclick="switchTab('weekly')">📑 Raport & date</button>
+      <button class="tab-btn" id="tab-btn-reports" onclick="switchTab('reports')">📈 Rapoarte</button>
+      <button class="tab-btn" id="tab-btn-report" onclick="switchTab('report')">📈 Raport &amp; date</button>
       <button class="tab-btn" id="tab-btn-reminders" onclick="switchTab('reminders')" style="position:relative">
         🔔 Notificări
         <span id="reminder-badge-top" class="hidden" style="position:absolute;top:4px;right:6px;background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:999px;padding:1px 5px"></span>
@@ -849,6 +861,65 @@ tr:last-child td{border-bottom:none}
       <div id="debt-body"><div class="loading">Se încarcă...</div></div>
     </div>
     <!-- END DATORII TAB -->
+
+    <!-- RAPORT TAB -->
+    <div id="tab-weekly" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📑 Raport pentru conducere</h2>
+        <div style="display:flex;gap:8px">
+          <select id="wk-period" onchange="renderWeekly()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0">
+            <option value="7">Ultimele 7 zile</option>
+            <option value="prev">Săptămâna trecută (Lun–Dum)</option>
+            <option value="month">Luna curentă</option>
+          </select>
+          <button class="btn" onclick="copyWeekly()" style="font-size:12px">📋 Copiază rezumatul</button>
+        </div>
+      </div>
+      <div id="wk-body"><div class="loading">Se încarcă...</div></div>
+      <h2 style="font-size:18px;font-weight:700;color:#0c3560;margin:28px 0 12px">🧹 Calitatea datelor</h2>
+      <div id="dq-body"><div class="loading">Se încarcă...</div></div>
+    </div>
+    <!-- END RAPORT TAB -->
+
+    <!-- RAPOARTE TAB -->
+    <div id="tab-reports" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📈 Agent de raportare și calitatea datelor</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="copyWeeklyReport()" style="font-size:12px">📋 Copiază rezumatul</button>
+          <button class="btn" onclick="renderReports()" style="font-size:12px">🔄 Actualizează</button>
+        </div>
+      </div>
+      <div id="reports-body"><div class="loading">Se încarcă...</div></div>
+    </div>
+    <!-- END RAPOARTE TAB -->
+
+    <!-- RAPORT TAB -->
+    <div id="tab-report" class="tab-content">
+      <h2 style="font-size:18px;font-weight:700;color:#0c3560;margin-bottom:14px">📈 Agent de raportare și calitatea datelor</h2>
+      <div class="card" style="padding:16px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <div style="font-weight:700;color:#0c3560">Rezumat săptămânal pentru conducere</div>
+          <div style="display:flex;gap:8px">
+            <select id="week-sel" onchange="renderWeeklyReport()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0">
+              <option value="0">Săptămâna aceasta</option>
+              <option value="1">Săptămâna trecută</option>
+              <option value="2">Acum 2 săptămâni</option>
+            </select>
+            <button class="btn" onclick="copyWeeklyReport()" style="font-size:12px">📋 Copiază rezumatul</button>
+          </div>
+        </div>
+        <div id="weekly-body"><div class="loading">Se încarcă...</div></div>
+      </div>
+      <div class="card" style="padding:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <div style="font-weight:700;color:#0c3560">Calitatea datelor pacienților</div>
+          <button class="btn" onclick="renderDataQuality()" style="font-size:12px">🔄 Verifică din nou</button>
+        </div>
+        <div id="quality-body"></div>
+      </div>
+    </div>
+    <!-- END RAPORT TAB -->
 
     <!-- DASHBOARD TAB -->
     <div id="tab-dashboard" class="tab-content">
@@ -3070,7 +3141,10 @@ function switchTab(tab){
   if(tab==='receipt') loadReceiptPatients();
   if(tab==='trash') renderTrash();
   if(tab==='dashboard') renderDashboard();
+  if(tab==='report'){renderWeeklyReport();renderDataQuality();}
   if(tab==='debts') loadDebtReport();
+  if(tab==='reports') renderReports();
+  if(tab==='weekly'){renderWeekly();renderDataQuality();}
   if(tab==='recommendations') renderRecommendations();
 
   if(tab==='calendar'){
@@ -3186,6 +3260,220 @@ async function fetchAllRows(make){
   }
   return out;
 }
+
+// ---- AGENT RAPORTARE + CALITATEA DATELOR ----
+var weeklyReportText='';
+function normName(n){
+  return (n||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9а-яё\s]/gi,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+}
+function normPhone(p){var d=(p||'').replace(/[^0-9]/g,'');return d.length>=8?d.slice(-8):'';}
+function findDuplicates(){
+  var groups=[];
+  function add(map,reason){
+    Object.keys(map).forEach(function(k){if(map[k].length>1) groups.push({reason:reason,key:k,list:map[k]});});
+  }
+  var byPhone={},byName={},byCard={};
+  state.patients.forEach(function(p){
+    var ph=normPhone(p.phone);if(ph)(byPhone[ph]=byPhone[ph]||[]).push(p);
+    var nn=normName(p.name);if(nn)(byName[nn]=byName[nn]||[]).push(p);
+    var c=(p.card_number||'').toString().trim().toLowerCase();if(c)(byCard[c]=byCard[c]||[]).push(p);
+  });
+  add(byPhone,'Același telefon');add(byName,'Același nume');add(byCard,'Același nr. cartelă');
+  return groups;
+}
+function openPatientFromReport(id){
+  var p=state.patients.find(function(x){return x.id===id;});if(!p)return;
+  switchTab('patients');
+  ['search-phone','search-card'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});
+  var e=document.getElementById('search-name');if(e)e.value=p.name;
+  renderPatients();
+}
+async function setPatientLangFromReport(id,val){
+  if(!val)return;
+  var{error}=await sb.from('patients').update({language:val}).eq('id',id);
+  if(error){showNotif('Eroare: '+error.message,false);return;}
+  var p=state.patients.find(function(x){return x.id===id;});if(p)p.language=val;
+  showNotif('✓ Limba setată.');
+  renderReports();
+}
+async function renderReports(){
+  var body=document.getElementById('reports-body');
+  body.innerHTML='<div class="loading">Se încarcă...</div>';
+  var now=Date.now(),W=7*86400000;
+  var cur=now-W,prev=now-2*W;
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,price,done_at,done_by,stage_id,receipt_deleted').eq('done',true).gte('done_at',new Date(prev).toISOString());});
+  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,discount');});
+  var disc={};stages.forEach(function(x){disc[x.id]=x.discount||0;});
+  var rems=await fetchAllRows(function(){return sb.from('reminders').select('id,status,done_at').in('status',['refused','no_answer']).gte('done_at',new Date(prev).toISOString());});
+  var docs={},totC=0,totP=0,cntC=0,cntP=0;
+  items.filter(function(it){return !it.receipt_deleted;}).forEach(function(it){
+    var t=new Date(it.done_at).getTime();
+    var v=Math.round((it.price||0)*(1-(disc[it.stage_id]||0)/100));
+    var d=it.done_by||'Nespecificat';
+    var r=docs[d]||(docs[d]={cc:0,cp:0,vc:0,vp:0});
+    if(t>=cur){r.cc++;r.vc+=v;totC+=v;cntC++;}
+    else if(t>=prev){r.cp++;r.vp+=v;totP+=v;cntP++;}
+  });
+  var newC=state.patients.filter(function(p){return p.created_at&&new Date(p.created_at).getTime()>=cur;}).length;
+  var newP=state.patients.filter(function(p){var t=p.created_at&&new Date(p.created_at).getTime();return t&&t>=prev&&t<cur;}).length;
+  var noShowC=0,noShowP=0,noAnsC=0,noAnsP=0;
+  rems.forEach(function(r){
+    var t=new Date(r.done_at).getTime();
+    if(r.status==='refused'){if(t>=cur)noShowC++;else if(t>=prev)noShowP++;}
+    else{if(t>=cur)noAnsC++;else if(t>=prev)noAnsP++;}
+  });
+  function delta(a,b,money){
+    var d=a-b;if(!d)return '<span style="color:#94a3b8;font-size:11px">= față de săpt. trecută</span>';
+    var col=d>0?'#16a34a':'#dc2626';
+    return '<span style="color:'+col+';font-size:11px">'+(d>0?'▲ +':'▼ ')+(money?fmt(d):d)+' față de săpt. trecută</span>';
+  }
+  function card(l,v,d){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px">'+v+'</div><div>'+d+'</div></div>';}
+  var from=new Date(cur).toLocaleDateString('ro-RO'),to=new Date(now).toLocaleDateString('ro-RO');
+  var html='<div style="font-size:13px;color:#64748b;margin-bottom:8px">Rezumat săptămânal: '+from+' – '+to+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px">'
+    +card('Valoare proceduri efectuate',fmt(totC),delta(totC,totP,true))
+    +card('Proceduri efectuate',cntC,delta(cntC,cntP,false))
+    +card('Pacienți noi',newC,delta(newC,newP,false))
+    +card('Neprezentări (nu dorește)',noShowC,delta(noShowC,noShowP,false))
+    +card('Nu răspunde la telefon',noAnsC,delta(noAnsC,noAnsP,false))
+    +'</div>';
+  var drows=Object.keys(docs).sort(function(a,b){return docs[b].vc-docs[a].vc;});
+  html+='<div class="card" style="padding:16px;margin-bottom:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Venituri pe medic</div>'
+    +(drows.length?'<table style="width:100%;font-size:13px"><thead><tr><th style="text-align:left">Medic</th><th style="text-align:right">Proceduri</th><th style="text-align:right">Această săptămână</th><th style="text-align:right">Săpt. trecută</th></tr></thead><tbody>'
+      +drows.map(function(d){var r=docs[d];return '<tr><td>'+esc(d)+'</td><td style="text-align:right">'+r.cc+'</td><td style="text-align:right;font-weight:700">'+fmt(r.vc)+'</td><td style="text-align:right;color:#64748b">'+fmt(r.vp)+'</td></tr>';}).join('')
+      +'</tbody></table>':'<div style="color:#94a3b8;font-size:13px">Nicio procedură efectuată în ultimele 7 zile.</div>')
+    +'</div>';
+
+  // text report
+  var lines=['Rezumat săptămânal Parodontal Clinic ('+from+' – '+to+')','',
+    'Valoare proceduri: '+fmt(totC)+' ('+cntC+' proceduri)','Pacienți noi: '+newC,'Neprezentări (nu dorește): '+noShowC,'Nu răspunde: '+noAnsC,'','Venituri pe medic:'];
+  drows.forEach(function(d){lines.push('- '+d+': '+fmt(docs[d].vc)+' ('+docs[d].cc+' proc.)');});
+  weeklyReportText=lines.join('\n');
+
+  // data quality
+  var noPhone=state.patients.filter(function(p){return !(p.phone||'').replace(/[^0-9]/g,'');});
+  var noLang=state.patients.filter(function(p){return !p.language;});
+  var dups=findDuplicates();
+  function pl(p,extra){
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:13px">'
+      +'<span>'+esc(p.name)+(p.phone?' <span style="color:#94a3b8">'+esc(p.phone)+'</span>':'')+(p.card_number?' <span style="color:#94a3b8">· cartelă '+esc(p.card_number)+'</span>':'')+'</span>'
+      +'<span style="display:flex;gap:6px;align-items:center">'+(extra||'')+'<button class="btn btn-sm" onclick="openPatientFromReport(\''+p.id+'\')" style="font-size:11px">Deschide</button></span></div>';
+  }
+  function section(title,count,color,inner){
+    return '<details class="card" style="padding:14px 16px;margin-bottom:10px"'+(count&&count<=15?' open':'')+'><summary style="cursor:pointer;font-weight:600;color:#0c3560">'+title+' <span style="background:'+(count?color:'#dcfce7')+';color:'+(count?'#fff':'#16a34a')+';font-size:11px;padding:2px 9px;border-radius:999px;margin-left:6px">'+(count||'✓ OK')+'</span></summary>'
+      +'<div style="margin-top:10px;max-height:340px;overflow-y:auto">'+(inner||'<div style="color:#94a3b8;font-size:13px">Nicio problemă.</div>')+'</div></details>';
+  }
+  var langOpts='<select onchange="setPatientLangFromReport(this.dataset.id,this.value)" data-id="@@" style="font-size:11px;padding:3px"><option value="">Setează limba…</option><option>Română</option><option>Rusă</option><option>Engleză</option><option>Italiană</option><option>Altă limbă</option></select>';
+  html+='<div style="font-size:15px;font-weight:700;color:#0c3560;margin:6px 0 10px">🧹 Calitatea datelor</div>'
+    +section('Pacienți duplicați',dups.length,'#dc2626',dups.map(function(g){
+      return '<div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:#dc2626;text-transform:uppercase">'+g.reason+'</div>'+g.list.map(function(p){return pl(p);}).join('')+'</div>';}).join(''))
+    +section('Fără telefon',noPhone.length,'#d97706',noPhone.slice(0,300).map(function(p){return pl(p);}).join('')+(noPhone.length>300?'<div style="font-size:12px;color:#94a3b8">…și încă '+(noPhone.length-300)+'</div>':''))
+    +section('Fără limbă setată',noLang.length,'#d97706',noLang.slice(0,300).map(function(p){return pl(p,langOpts.replace('@@',p.id));}).join('')+(noLang.length>300?'<div style="font-size:12px;color:#94a3b8">…și încă '+(noLang.length-300)+'</div>':''));
+  body.innerHTML=html;
+}
+function copyWeeklyReport(){
+  if(!weeklyReportText){showNotif('Raportul nu e încărcat încă.',false);return;}
+  navigator.clipboard.writeText(weeklyReportText).then(function(){showNotif('✓ Rezumat copiat!');});
+}
+
+
+// ---- AGENT RAPORTARE + CALITATE DATE ----
+var weeklyText='';
+function weekRange(offset){
+  var now=new Date();
+  var dow=(now.getDay()+6)%7; // Monday=0
+  var start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow-7*offset);
+  var end=new Date(start.getTime()+7*86400000);
+  return {start:start,end:end};
+}
+async function renderWeeklyReport(){
+  var body=document.getElementById('weekly-body');if(!body)return;
+  body.innerHTML='<div class="loading">Se încarcă...</div>';
+  var off=parseInt(document.getElementById('week-sel').value,10)||0;
+  var r=weekRange(off);
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,name,price,done_at,done_by,stage_id,receipt_deleted').eq('done',true).gte('done_at',r.start.toISOString()).lt('done_at',r.end.toISOString());});
+  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});
+  var stMap={};stages.forEach(function(x){stMap[x.id]=x;});
+  items=items.filter(function(it){return !it.receipt_deleted;});
+  var rev=0,byDoc={},pats={};
+  items.forEach(function(it){
+    var st=stMap[it.stage_id]||{};
+    var v=Math.round((it.price||0)*(1-(st.discount||0)/100));
+    rev+=v;var d=it.done_by||'Nespecificat';
+    byDoc[d]=byDoc[d]||{v:0,c:0};byDoc[d].v+=v;byDoc[d].c++;
+    if(st.patient_id) pats[st.patient_id]=1;
+  });
+  var newP=state.patients.filter(function(p){return p.created_at&&new Date(p.created_at)>=r.start&&new Date(p.created_at)<r.end;});
+  var endShow=new Date(r.end.getTime()-86400000);
+  var f=function(d){return d.toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit'});};
+  var title=f(r.start)+' – '+f(endShow)+'.'+endShow.getFullYear();
+  var docs=Object.keys(byDoc).sort(function(a,b){return byDoc[b].v-byDoc[a].v;});
+  var lines=['Rezumat săptămânal Parodontal Clinic ('+title+')','',
+    'Valoare proceduri efectuate: '+fmt(rev),'Proceduri efectuate: '+items.length,'Pacienți tratați: '+Object.keys(pats).length,'Pacienți noi: '+newP.length,'','Pe medic:'];
+  docs.forEach(function(d){lines.push('• '+d+': '+fmt(byDoc[d].v)+' ('+byDoc[d].c+' proceduri)');});
+  if(newP.length){lines.push('','Pacienți noi:');newP.forEach(function(p){lines.push('• '+p.name);});}
+  weeklyText=lines.join('\n');
+  var max=docs.length?byDoc[docs[0]].v||1:1;
+  var docHtml=docs.length?docs.map(function(d){
+    return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(d)+' · '+byDoc[d].c+' proc.</span><b>'+fmt(byDoc[d].v)+'</b></div><div style="height:8px;background:#e2e8f0;border-radius:4px"><div style="height:8px;width:'+Math.round(byDoc[d].v/max*100)+'%;background:#0c3560;border-radius:4px"></div></div></div>';
+  }).join(''):'<div style="color:#94a3b8;font-size:13px">Nicio procedură efectuată în această perioadă.</div>';
+  function card(l,v){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px">'+v+'</div></div>';}
+  body.innerHTML='<div style="font-size:12px;color:#64748b;margin-bottom:8px">'+title+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px">'
+    +card('Valoare proceduri',fmt(rev))+card('Proceduri efectuate',items.length)+card('Pacienți tratați',Object.keys(pats).length)+card('Pacienți noi',newP.length)+'</div>'
+    +'<div style="font-weight:600;color:#0c3560;margin-bottom:8px">Venituri pe medic</div>'+docHtml
+    +(newP.length?'<div style="font-weight:600;color:#0c3560;margin:12px 0 6px">Pacienți noi</div><div style="font-size:13px;color:#334155">'+newP.map(function(p){return esc(p.name);}).join(' · ')+'</div>':'');
+}
+function copyWeeklyReport(){
+  if(!weeklyText){showNotif('Raportul nu este încă gata.',false);return;}
+  navigator.clipboard.writeText(weeklyText).then(function(){showNotif('✓ Rezumat copiat!');});
+}
+
+function normPhone(p){var d=(p||'').replace(/[^0-9]/g,'');return d.length>=8?d.slice(-8):d;}
+function normName(n){
+  return (n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zа-я0-9 ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+}
+function openPatientFromQuality(name){
+  switchTab('patients');
+  var a=document.getElementById('search-name');var b=document.getElementById('search-phone');var c=document.getElementById('search-card');
+  if(b)b.value='';if(c)c.value='';
+  if(a)a.value=name;
+  renderPatients();
+}
+function renderDataQuality(){
+  var body=document.getElementById('quality-body');if(!body)return;
+  var P=state.patients;
+  function groups(keyFn){
+    var m={};P.forEach(function(p){var k=keyFn(p);if(!k)return;(m[k]=m[k]||[]).push(p);});
+    return Object.values(m).filter(function(g){return g.length>1;});
+  }
+  var dupPhone=groups(function(p){return normPhone(p.phone);});
+  var dupName=groups(function(p){return normName(p.name);});
+  var dupCard=groups(function(p){return (p.card_number||'').toString().trim().toLowerCase();});
+  var noPhone=P.filter(function(p){return !(p.phone||'').replace(/[^0-9]/g,'');});
+  var noLang=P.filter(function(p){return !p.language;});
+  var btn=function(p){return '<button onclick="openPatientFromQuality(\''+esc(p.name).replace(/'/g,"\\'")+'\')" style="font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer">Deschide</button>';};
+  function section(title,color,count,html){
+    return '<details style="margin-bottom:10px;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px"><summary style="cursor:pointer;font-weight:600;color:'+color+'">'+title+' <span style="background:'+color+';color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;margin-left:6px">'+count+'</span></summary><div style="margin-top:8px;max-height:320px;overflow:auto">'+(count?html:'<div style="color:#16a34a;font-size:13px">✓ Totul în regulă.</div>')+'</div></details>';
+  }
+  function grpHtml(gs,label){
+    return gs.map(function(g){
+      return '<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><div style="color:#64748b;font-size:11px">'+label(g[0])+'</div>'
+        +g.map(function(p){return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>'+esc(p.name)+(p.phone?' · '+esc(p.phone):'')+(p.card_number?' · cartelă '+esc(p.card_number):'')+'</span>'+btn(p)+'</div>';}).join('')+'</div>';
+    }).join('');
+  }
+  function listHtml(arr){
+    return arr.map(function(p){return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span>'+esc(p.name)+(p.card_number?' · cartelă '+esc(p.card_number):'')+'</span>'+btn(p)+'</div>';}).join('');
+  }
+  body.innerHTML='<div style="font-size:12px;color:#64748b;margin-bottom:10px">Verificat '+P.length+' pacienți.</div>'
+    +section('Duplicate după telefon','#dc2626',dupPhone.length,grpHtml(dupPhone,function(p){return 'Același telefon: '+esc(p.phone||'');}))
+    +section('Duplicate după nume','#dc2626',dupName.length,grpHtml(dupName,function(p){return 'Același nume';}))
+    +section('Duplicate după nr. cartelă','#dc2626',dupCard.length,grpHtml(dupCard,function(p){return 'Aceeași cartelă: '+esc(p.card_number||'');}))
+    +section('Fără telefon','#d97706',noPhone.length,listHtml(noPhone))
+    +section('Fără limbă setată','#d97706',noLang.length,listHtml(noLang));
+}
+
+
 // ---- AGENT FINANCIAR ----
 var debtRows=[];
 async function loadDebtReport(){
@@ -3351,6 +3639,117 @@ function copyDebtReport(){
     lines.push(p.name+(p.phone?' ('+p.phone+')':'')+' — '+fmt(r.debt)+' · '+debtDays(r)+' zile');
   });
   navigator.clipboard.writeText(lines.join('\n')).then(function(){showNotif('✓ Raport copiat!');});
+}
+
+
+// ---- AGENT RAPORTARE + CALITATEA DATELOR ----
+var weeklyText='';
+function wkRange(){
+  var per=document.getElementById('wk-period').value;
+  var now=new Date(),from,to=new Date(now);
+  if(per==='7'){from=new Date(now.getTime()-7*86400000);}
+  else if(per==='month'){from=new Date(now.getFullYear(),now.getMonth(),1);}
+  else{
+    var day=(now.getDay()+6)%7; // Monday=0
+    var thisMon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-day);
+    from=new Date(thisMon.getTime()-7*86400000);to=new Date(thisMon.getTime()-1);
+  }
+  return {from:from,to:to};
+}
+async function renderWeekly(){
+  var body=document.getElementById('wk-body');
+  body.innerHTML='<div class="loading">Se încarcă...</div>';
+  var r=wkRange();
+  var inP=function(dt){if(!dt)return false;var d=new Date(dt);return d>=r.from&&d<=r.to;};
+  var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,name,price,done_at,done_by,stage_id,receipt_deleted').eq('done',true);});
+  var stages=await fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount');});
+  var stMap={};stages.forEach(function(x){stMap[x.id]=x;});
+  var done=items.filter(function(it){return !it.receipt_deleted&&inP(it.done_at);});
+  var revenue=0,byDoc={},pats={};
+  done.forEach(function(it){
+    var st=stMap[it.stage_id]||{};
+    var v=Math.round((it.price||0)*(1-(st.discount||0)/100));
+    revenue+=v;var d=it.done_by||'Nespecificat';
+    byDoc[d]=byDoc[d]||{v:0,c:0};byDoc[d].v+=v;byDoc[d].c++;
+    if(st.patient_id) pats[st.patient_id]=1;
+  });
+  var newPats=state.patients.filter(function(p){return inP(p.created_at);});
+  var rems=await fetchAllRows(function(){return sb.from('reminders').select('id,status,remind_at,patient_id,type');});
+  var refused=rems.filter(function(x){return x.status==='refused'&&inP(x.remind_at);}).length;
+  var noans=rems.filter(function(x){return x.status==='no_answer'&&inP(x.remind_at);}).length;
+  var overdue=rems.filter(function(x){return (x.status==='active'||!x.status)&&new Date(x.remind_at)<r.to&&inP(x.remind_at);}).length;
+  var appts=await fetchAllRows(function(){return sb.from('appointments').select('id,start_at');});
+  var apCount=appts.filter(function(a){return inP(a.start_at);}).length;
+  var fd=function(d){return d.toLocaleDateString('ro-RO');};
+  var docs=Object.keys(byDoc).sort(function(a,b){return byDoc[b].v-byDoc[a].v;});
+  var lines=['Rezumat Parodontal Clinic — '+fd(r.from)+' – '+fd(r.to),
+    'Venituri (proceduri efectuate): '+fmt(revenue),
+    'Proceduri efectuate: '+done.length+' · Pacienți tratați: '+Object.keys(pats).length,
+    'Pacienți noi: '+newPats.length,
+    'Programări în calendar: '+apCount,
+    'Neprezentări: '+refused+' refuzuri („nu dorește”) + '+noans+' fără răspuns + '+overdue+' remindere neprelucrate',
+    'Venituri pe medic:'].concat(docs.length?docs.map(function(d){return '  '+d+': '+fmt(byDoc[d].v)+' ('+byDoc[d].c+' proc.)';}):['  —']);
+  weeklyText=lines.join('\n');
+  function card(l,v,c){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px'+(c?';color:'+c:'')+'">'+v+'</div></div>';}
+  var max=docs.length?byDoc[docs[0]].v||1:1;
+  body.innerHTML='<div style="font-size:12px;color:#64748b;margin-bottom:8px">Perioadă: '+fd(r.from)+' – '+fd(r.to)+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">'
+    +card('Venituri',fmt(revenue))+card('Proceduri efectuate',done.length)+card('Pacienți tratați',Object.keys(pats).length)
+    +card('Pacienți noi',newPats.length)+card('Programări',apCount)
+    +card('Neprezentări',refused+noans+overdue,'#dc2626')+'</div>'
+    +'<div style="font-size:12px;color:#94a3b8;margin-bottom:14px">Neprezentări = remindere cu „Nu dorește” ('+refused+'), „Nu răspunde” ('+noans+') și neprelucrate ('+overdue+') din perioadă.</div>'
+    +'<div class="card" style="padding:16px"><div style="font-weight:600;color:#0c3560;margin-bottom:10px">Venituri pe medic</div>'
+    +(docs.length?docs.map(function(d){
+      return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(d)+' · '+byDoc[d].c+' proc.</span><b>'+fmt(byDoc[d].v)+'</b></div>'
+        +'<div style="height:8px;background:#e2e8f0;border-radius:4px"><div style="height:8px;width:'+Math.round(byDoc[d].v/max*100)+'%;background:#0c3560;border-radius:4px"></div></div></div>';
+    }).join(''):'<div style="color:#94a3b8;font-size:13px">Nicio procedură în perioadă.</div>')+'</div>';
+}
+function copyWeekly(){
+  if(!weeklyText){showNotif('Raportul nu e încărcat încă.',false);return;}
+  navigator.clipboard.writeText(weeklyText).then(function(){showNotif('✓ Rezumat copiat!');});
+}
+function dqNorm(n){
+  return (n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zа-я0-9 ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+}
+function goToPatient(id){
+  var p=state.patients.find(function(x){return x.id===id;});if(!p)return;
+  switchTab('patients');
+  ['search-phone','search-card'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});
+  var e=document.getElementById('search-name');if(e)e.value=p.name;
+  renderPatients();
+}
+function renderDataQuality(){
+  var body=document.getElementById('dq-body');if(!body)return;
+  var P=state.patients;
+  var groups=[];
+  function addGroups(map,label){
+    Object.keys(map).forEach(function(k){if(k&&map[k].length>1) groups.push({why:label,key:k,list:map[k]});});
+  }
+  var byName={},byPhone={},byCard={};
+  P.forEach(function(p){
+    var n=dqNorm(p.name);if(n)(byName[n]=byName[n]||[]).push(p);
+    var ph=(p.phone||'').replace(/[^0-9]/g,'');if(ph.length>=6)(byPhone[ph.slice(-8)]=byPhone[ph.slice(-8)]||[]).push(p);
+    var c=(p.card_number||'').toString().trim();if(c)(byCard[c]=byCard[c]||[]).push(p);
+  });
+  addGroups(byName,'același nume');addGroups(byPhone,'același telefon');addGroups(byCard,'același nr. cartelă');
+  var noPhone=P.filter(function(p){return !(p.phone||'').replace(/[^0-9]/g,'');});
+  var noLang=P.filter(function(p){return !p.language;});
+  function link(p){return '<a href="#" onclick="goToPatient(\''+p.id+'\');return false" style="color:#0c3560;font-weight:600">'+esc(p.name)+'</a>';}
+  function listBox(title,color,arr,cap){
+    var shown=arr.slice(0,cap);
+    return '<div class="card" style="padding:14px 16px;margin-bottom:12px"><div style="font-weight:600;color:'+color+';margin-bottom:8px">'+title+' ('+arr.length+')</div>'
+      +(arr.length?'<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px">'+shown.map(link).join('')+'</div>'
+      +(arr.length>cap?'<div style="font-size:12px;color:#94a3b8;margin-top:6px">… și încă '+(arr.length-cap)+'</div>':''):'<div style="color:#16a34a;font-size:13px">✓ Totul în regulă</div>')+'</div>';
+  }
+  var dupHtml='<div class="card" style="padding:14px 16px;margin-bottom:12px"><div style="font-weight:600;color:#dc2626;margin-bottom:8px">Posibili duplicați ('+groups.length+' grupuri)</div>'
+    +(groups.length?groups.slice(0,50).map(function(g){
+      return '<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span style="color:#64748b;font-size:11px">'+g.why+':</span> '+g.list.map(link).join(' · ')+'</div>';
+    }).join('')+(groups.length>50?'<div style="font-size:12px;color:#94a3b8;margin-top:6px">… și încă '+(groups.length-50)+' grupuri</div>':''):'<div style="color:#16a34a;font-size:13px">✓ Niciun duplicat</div>')+'</div>';
+  body.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px">'
+    +'<div class="stat-card"><div class="lbl">Grupuri duplicate</div><div class="val" style="font-size:20px">'+groups.length+'</div></div>'
+    +'<div class="stat-card"><div class="lbl">Fără telefon</div><div class="val" style="font-size:20px">'+noPhone.length+'</div></div>'
+    +'<div class="stat-card"><div class="lbl">Fără limbă setată</div><div class="val" style="font-size:20px">'+noLang.length+'</div></div></div>'
+    +dupHtml+listBox('Fără telefon','#d97706',noPhone,60)+listBox('Fără limbă setată','#d97706',noLang,60);
 }
 
 // ---- DOCUMENTE + OBSERVATII ----
