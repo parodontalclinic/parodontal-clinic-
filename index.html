@@ -5246,12 +5246,13 @@ async function draftWaWithAI(){
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+(sess?sess.access_token:'')},
       body:JSON.stringify({firstName:(pat.name||'').split(' ').slice(-1)[0],type:rem.type,note:rem.note||'',language:pat.language||'Română',doctor:pat.doctor||''})
     });
-    var j=await resp.json();
-    if(!resp.ok||!j.message) throw new Error(j.error||'eroare');
+    var j={};
+    try{j=await resp.json();}catch(pe){throw new Error('HTTP '+resp.status+' (funcția /api/draft-message nu răspunde)');}
+    if(!resp.ok||!j.message) throw new Error('HTTP '+resp.status+': '+(j.error||'eroare'));
     box.value=j.message;
   }catch(e){
     box.value=aiFallbackMessage(pat,rem);
-    showNotif('AI indisponibil — am folosit mesajul-șablon.',false);
+    showNotif('AI indisponibil ('+(e.message||e)+') — am folosit șablonul.',false);
   }
 }
 
