@@ -3369,11 +3369,11 @@ async function renderSalaries(){
         +'<div style="font-size:13px">Salariu: <b>'+fmtLei(o.sal)+'</b> · Achitat: <b style="color:#16a34a">'+fmtLei(pd)+'</b> · Rest: <b style="color:'+(rest>0.5?'#dc2626':'#16a34a')+'">'+fmtLei(rest)+'</b></div></div>'
         +'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#64748b;text-align:left"><th style="padding:4px">Domeniu</th><th>Proc.</th><th>Valoare</th><th>%</th><th style="text-align:right">Salariu</th></tr>'
         +Object.keys(o.cats).sort().map(function(cat){var c=o.cats[cat];
-          return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px">'+esc(cat)+'</td><td>'+c.n+'</td><td>'+fmtLei(c.base)+'</td><td'+(c.pct?'':' style="color:#dc2626"')+'>'+c.pct+'%</td><td style="text-align:right">'+fmtLei(c.sal)+'</td></tr>';}).join('')
+          return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px">'+esc(cat)+'</td><td>'+c.n+'</td><td>'+fmtLei(c.base)+'</td><td><input type="number" min="0" max="100" step="0.5" value="'+c.pct+'" style="width:64px;padding:3px 5px;border:1px solid '+(c.pct?'#e2e8f0':'#fca5a5')+';border-radius:6px;font-size:12px" onchange="saveSalaryRate(\''+encodeURIComponent(cat)+'\',this.value,\''+ed+'\')"> %</td><td style="text-align:right">'+fmtLei(c.sal)+'</td></tr>';}).join('')
         +'</table>'
         +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
         +(rest>0.5?'<button class="btn" style="font-size:12px;background:#16a34a;color:#fff" onclick="paySalary(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">✓ Achitat integral ('+fmtLei(rest)+')</button>'
-          +'<button class="btn" style="font-size:12px" onclick="paySalaryPartial(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">Achitat parțial</button>':'<span style="font-size:12px;color:#16a34a">✓ Achitat integral</span>')
+          +'<button class="btn" style="font-size:12px" onclick="paySalaryPartial(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">Achitat parțial</button>':(o.sal>0.5?'<span style="font-size:12px;color:#16a34a">✓ Achitat integral</span>':'<span style="font-size:12px;color:#94a3b8">Setează procentele pe domenii (jos) pentru a calcula salariul</span>'))
         +'</div>'
         +((pay.data||[]).filter(function(x){return x.doctor===d;}).length?'<div style="margin-top:8px;font-size:11px;color:#64748b">Plăți: '+(pay.data||[]).filter(function(x){return x.doctor===d;}).map(function(x){
           return fmtLei(Number(x.amount))+' ('+new Date(x.paid_at).toLocaleDateString('ro-RO')+') <a href="#" style="color:#dc2626" onclick="deleteSalaryPayment('+x.id+');return false" title="Anulează plata">✕</a>';}).join(' · ')+'</div>':'')
@@ -3400,20 +3400,31 @@ function renderSalaryRates(){
     return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;border:1px solid #f1f5f9;border-radius:8px;padding:6px 10px">'+esc(cat)
       +'<span><input type="number" min="0" max="100" step="0.5" value="'+(own?own.percent:'')+'" placeholder="'+(d!=='*'&&def?def.percent:'0')+'" style="width:60px;padding:4px;border:1px solid #e2e8f0;border-radius:6px" onchange="saveSalaryRate(\''+encodeURIComponent(cat)+'\',this.value)"> %</span></label>';}).join('')+'</div>';
 }
-async function saveSalaryRate(ecat,val){
-  var cat=decodeURIComponent(ecat),d=document.getElementById('sal-rate-doc').value;
-  if(val===''){
-    await sb.from('salary_rates').delete().eq('doctor',d).eq('category',cat);
-    salRates=salRates.filter(function(x){return !(x.doctor===d&&x.category===cat);});
-  } else {
-    var pc=Math.max(0,Math.min(100,Number(val)||0));
-    var r=await sb.from('salary_rates').upsert({doctor:d,category:cat,percent:pc});
-    if(r.error){showNotif('Eroare: '+r.error.message,false);return;}
-    salRates=salRates.filter(function(x){return !(x.doctor===d&&x.category===cat);});
-    salRates.push({doctor:d,category:cat,percent:pc});
+async function saveSalaryRate(ecat,val,edoc){
+  var cat=decodeURIComponent(ecat);
+  var d=edoc?decodeURIComponent(edoc):document.getElementById('sal-rate-doc').value;
+  var sc=document.querySelector('.main,main,.content')||document.scrollingElement;
+  var st=sc?sc.scrollTop:0,wy=window.scrollY;
+  try{
+    var del=await sb.from('salary_rates').delete().eq('doctor',d).eq('category',cat);
+    if(del.error) throw del.error;
+    if(val!==''){
+      var pc=Math.max(0,Math.min(100,Number(String(val).replace(',','.'))||0));
+      var ins=await sb.from('salary_rates').insert({doctor:d,category:cat,percent:pc});
+      if(ins.error) throw ins.error;
+      var chk=await sb.from('salary_rates').select('percent').eq('doctor',d).eq('category',cat);
+      if(!chk.data||!chk.data.length) throw new Error('Procentul nu s-a salvat. Rulează în Supabase: ALTER TABLE salary_rates DISABLE ROW LEVEL SECURITY;');
+    }
+    showNotif('✓ Procent salvat');
+  }catch(e){
+    showNotif('❌ Nu s-a salvat: '+(e.message||e),false);
+    alert('Procentul NU s-a salvat:\n'+(e.message||e));
+    return;
   }
-  showNotif('✓ Procent salvat');
-  renderSalaries();
+  await renderSalaries();
+  var det=document.querySelector('#salaries-body details');
+  if(det&&!edoc) det.open=true;
+  if(sc) sc.scrollTop=st; window.scrollTo(0,wy);
 }
 async function paySalary(ed,period,amount){
   var d=decodeURIComponent(ed);
