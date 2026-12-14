@@ -213,7 +213,7 @@ tr:last-child td{border-bottom:none}
     <button class="sidebar-btn" id="sbtn-trash" onclick="switchTab('trash')" style="color:rgba(255,100,100,0.9)">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>Coș gunoi
     </button>
-    <div style="padding:10px 16px 4px;font-size:10px;font-weight:700;letter-spacing:1px;color:rgba(255,255,255,0.45);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center">🔒 Administrativ<button id="admin-lock-btn" onclick="lockAdmin()" class="hidden" style="background:rgba(255,255,255,0.12);border:none;color:#fff;font-size:10px;border-radius:6px;padding:2px 8px;cursor:pointer">🔓 Blochează</button></div>
+    <div style="padding:10px 16px 4px;font-size:10px;font-weight:700;letter-spacing:1px;color:rgba(255,255,255,0.45);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center"><span id="admin-title">🔒 Administrativ</span><button id="admin-open-btn" onclick="openAdminModal()" style="background:rgba(255,255,255,0.12);border:none;color:#fff;font-size:10px;border-radius:6px;padding:2px 8px;cursor:pointer">🔑 Intră</button><button id="admin-lock-btn" onclick="lockAdmin()" class="hidden" style="background:rgba(255,255,255,0.12);border:none;color:#fff;font-size:10px;border-radius:6px;padding:2px 8px;cursor:pointer">🔓 Blochează</button></div>
     <button class="sidebar-btn" id="sbtn-debts" onclick="switchTab('debts')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Datorii
     </button>
@@ -3261,7 +3261,16 @@ function lockAdmin(silent){
 function updateAdminUI(){
   var b=document.getElementById('admin-lock-btn');
   if(b){if(adminUnlocked) b.classList.remove('hidden'); else b.classList.add('hidden');}
+  var o=document.getElementById('admin-open-btn');
+  if(o) o.style.display=adminUnlocked?'none':'';
+  ADMIN_TABS.forEach(function(t){
+    ['sbtn-','tab-btn-'].forEach(function(pf){
+      var el=document.getElementById(pf+t);
+      if(el) el.style.display=adminUnlocked?'':'none';
+    });
+  });
 }
+updateAdminUI();
 ['click','keydown','mousemove'].forEach(function(ev){
   document.addEventListener(ev,function(){ if(adminUnlocked) adminLastActivity=Date.now(); },{passive:true});
 });
