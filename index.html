@@ -3369,7 +3369,7 @@ async function renderSalaries(){
         +'<div style="font-size:13px">Salariu: <b>'+fmtLei(o.sal)+'</b> · Achitat: <b style="color:#16a34a">'+fmtLei(pd)+'</b> · Rest: <b style="color:'+(rest>0.5?'#dc2626':'#16a34a')+'">'+fmtLei(rest)+'</b></div></div>'
         +'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#64748b;text-align:left"><th style="padding:4px">Domeniu</th><th>Proc.</th><th>Valoare</th><th>%</th><th style="text-align:right">Salariu</th></tr>'
         +Object.keys(o.cats).sort().map(function(cat){var c=o.cats[cat];
-          return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px">'+esc(cat)+'</td><td>'+c.n+'</td><td>'+fmtLei(c.base)+'</td><td><input type="number" min="0" max="100" step="0.5" value="'+c.pct+'" style="width:64px;padding:3px 5px;border:1px solid '+(c.pct?'#e2e8f0':'#fca5a5')+';border-radius:6px;font-size:12px" onchange="saveSalaryRate(\''+encodeURIComponent(cat)+'\',this.value,\''+ed+'\')"> %</td><td style="text-align:right">'+fmtLei(c.sal)+'</td></tr>';}).join('')
+          return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px">'+esc(cat)+'</td><td>'+c.n+'</td><td>'+fmtLei(c.base)+'</td><td'+(c.pct?'':' style="color:#dc2626"')+'>'+c.pct+'%</td><td style="text-align:right">'+fmtLei(c.sal)+'</td></tr>';}).join('')
         +'</table>'
         +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
         +(rest>0.5?'<button class="btn" style="font-size:12px;background:#16a34a;color:#fff" onclick="paySalary(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">✓ Achitat integral ('+fmtLei(rest)+')</button>'
