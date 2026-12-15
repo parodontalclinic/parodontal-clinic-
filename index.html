@@ -5811,7 +5811,7 @@ function initDragDrop(){
         updateApptTime(id,newStart,newEnd);
       }
     },
-    modifiers:[interact.modifiers.restrictToParent({endOnly:true})]
+    modifiers:(interact.modifiers&&interact.modifiers.restrictRect)?[interact.modifiers.restrictRect({restriction:'parent',endOnly:true})]:[]
   });
   // Resize
   interact('.cal-resize-handle').draggable({
