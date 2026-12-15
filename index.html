@@ -5281,7 +5281,7 @@ function initGoogleCalendarClient(callback,silent){
     scope:GCAL_SCOPES,
     login_hint:'parodontalclinic@gmail.com',
     callback:function(resp){
-      if(resp.error){if(!silent)showNotif('Eroare Google: '+resp.error,false);return;}
+      if(resp.error){if(silent) window._gcalSilentFail=Date.now(); else showNotif('Eroare Google: '+resp.error,false);return;}
       gcal_accessToken=resp.access_token;
       gcal_tokenExpiry=Date.now()+((resp.expires_in||3600)*1000);
       try{localStorage.setItem('gcal_was_connected','1');}catch(e){}
@@ -5293,8 +5293,8 @@ function initGoogleCalendarClient(callback,silent){
       });
       if(callback) callback();
     },
-    prompt:silent?'':'select_account',
-    error_callback:function(){}
+    prompt:silent?'none':'select_account',
+    error_callback:function(){ if(silent) window._gcalSilentFail=Date.now(); }
   });
   gcal_tokenClient.requestAccessToken();
 }
@@ -5478,12 +5478,35 @@ async function syncFromGoogle(quiet){
     else if(!quiet||ins||upd||del) showNotif(msg);
   }catch(e){
     console.error(e);showNotif('Eroare sincronizare Google: '+(e.message||e),false);
-  }finally{window._gcalSyncBusy=false;}
+  }finally{
+    window._gcalSyncBusy=false;window._gcalLastSync=Date.now();
+    var lb=document.getElementById('gcal-btn-label');
+    if(lb&&gcal_accessToken) lb.textContent='Google Calendar: Activ · '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+  }
 }
-setInterval(function(){
-  var t=document.getElementById('tab-calendar');
-  if(gcal_accessToken&&t&&t.classList.contains('active')&&Date.now()<gcal_tokenExpiry-60000) syncFromGoogle(true);
-},5*60000);
+// ---- SINCRONIZARE AUTOMATĂ Google Calendar (cât timp softul e deschis) ----
+function gcalAutoTick(){
+  try{
+    if(!state.currentUser) return;
+    if(!localStorage.getItem('gcal_was_connected')) return;   // s-a conectat vreodată
+    if(window._gcalSyncBusy||window._gcalTokenBusy) return;
+    var now=Date.now();
+    var tokenOk=gcal_accessToken&&now<gcal_tokenExpiry-120000;
+    if(!tokenOk){
+      // reînnoiește tokenul pe tăcute (fără fereastră); dacă Google cere acord, reîncearcă peste 10 min
+      if(window._gcalSilentFail&&now-window._gcalSilentFail<10*60000) return;
+      window._gcalTokenBusy=true;
+      gcal_accessToken=null;
+      requestGoogleToken(function(){window._gcalTokenBusy=false;syncFromGoogle(true);},true);
+      setTimeout(function(){window._gcalTokenBusy=false;},15000);
+      return;
+    }
+    if(!window._gcalLastSync||now-window._gcalLastSync>3*60000) syncFromGoogle(true);
+  }catch(e){console.error('gcalAutoTick',e);}
+}
+setInterval(gcalAutoTick,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden) setTimeout(gcalAutoTick,1500);});
+setTimeout(gcalAutoTick,8000);
 
 function gcalColorId(hex){
   // Map hex colors to Google Calendar color IDs
