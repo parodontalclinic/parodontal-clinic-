@@ -5404,7 +5404,7 @@ async function syncFromGoogle(quiet){
     cals=cals.filter(function(c){return !/#holiday@|#contacts@|#weather@/.test(c.id)&&c.accessRole!=='freeBusyReader';});
     var palette=null;
     try{var pc=await gcalFetch('https://www.googleapis.com/calendar/v3/colors');if(pc&&pc.event) palette=pc.event;}catch(e){}
-    gcCals=cals.map(function(c){return {id:c.id,name:c.summaryOverride||c.summary||c.id,color:c.backgroundColor||'#1a73e8'};});
+    gcCals=cals.map(function(c){return {id:c.id,name:c.summaryOverride||c.summary||c.id,color:gcSeedColor(c.summaryOverride||c.summary,c.backgroundColor)};});
     try{localStorage.setItem('gc_cals',JSON.stringify(gcCals));}catch(e){}
     var now=new Date();
     var minD=new Date(now.getFullYear()-1,0,1),maxD=new Date(now.getFullYear()+1,11,31);
@@ -5426,7 +5426,7 @@ async function syncFromGoogle(quiet){
         var startAt=ev.start.dateTime||(ev.start.date+'T09:00:00');
         var endAt=ev.end?(ev.end.dateTime||(ev.end.date+'T10:00:00')):new Date(new Date(startAt).getTime()+3600000).toISOString();
         var doc=calDoctor||gcalDetectDoctor((ev.summary||'')+' '+(ev.description||''));
-        var evColor=(ev.colorId&&palette&&palette[ev.colorId])?palette[ev.colorId].background:(cal.backgroundColor||'#1a73e8');
+        var evColor=(ev.colorId&&GC_EVENT_COLORS[ev.colorId])?GC_EVENT_COLORS[ev.colorId]:gcSeedColor(cal.summaryOverride||cal.summary,cal.backgroundColor);
         rows.push({gid:ev.id,title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||'',doctor:doc,color:evColor,calId:cal.id,calName:cal.summaryOverride||cal.summary||cal.id});
       });
     }
@@ -5437,6 +5437,7 @@ async function syncFromGoogle(quiet){
     var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,color,gcal_event_id,patient_id'+(hasCalCols?',gcal_calendar_id,gcal_calendar_name':'')).not('gcal_event_id','is',null);});
     var byG={};local.forEach(function(x){byG[x.gcal_event_id]=x;});
     var toInsert=[],upd=0;
+    var updJobs=[];
     for(var r of rows){
       var ex=byG[r.gid];
       if(ex){
@@ -5444,7 +5445,8 @@ async function syncFromGoogle(quiet){
         if(!same){
           var up={title:r.title,start_at:r.start_at,end_at:r.end_at,notes:r.notes,color:r.color};
           if(hasCalCols){up.gcal_calendar_id=r.calId;up.gcal_calendar_name=r.calName;}
-          await sb.from('appointments').update(up).eq('id',ex.id);upd++;
+          updJobs.push(sb.from('appointments').update(up).eq('id',ex.id));upd++;
+          if(updJobs.length>=25){await Promise.all(updJobs);updJobs=[];}
         }
       } else {
         var ob={title:r.title,start_at:r.start_at,end_at:r.end_at,doctor:r.doctor,color:r.color,notes:r.notes,gcal_event_id:r.gid};
@@ -5452,6 +5454,7 @@ async function syncFromGoogle(quiet){
         toInsert.push(ob);
       }
     }
+    if(updJobs.length){await Promise.all(updJobs);updJobs=[];}
     var ins=0;
     for(var i=0;i<toInsert.length;i+=100){
       var ch=toInsert.slice(i,i+100);
@@ -5590,6 +5593,26 @@ var CAL_HOUR_H=52,CAL_START_H=0,CAL_END_H=24;
 var gcHidden={};try{gcHidden=JSON.parse(localStorage.getItem('gc_hidden')||'{}');}catch(e){}
 var gcCals=[];try{gcCals=JSON.parse(localStorage.getItem('gc_cals')||'[]');}catch(e){}
 var gcMini=new Date();
+var GC_EVENT_COLORS={1:'#7986cb',2:'#33b679',3:'#8e24aa',4:'#e67c73',5:'#f6bf26',6:'#f4511e',7:'#039be5',8:'#616161',9:'#3f51b5',10:'#0b8043',11:'#d50000'};
+function gcSeedColor(name,legacy){
+  var n=name||'';
+  if(/gordila/i.test(n)) return '#4285f4';
+  if(/petrunov/i.test(n)) return '#33b679';
+  if(/muradu.*alex/i.test(n)) return '#0b8043';
+  if(/muradu.*ana/i.test(n)) return '#f4511e';
+  if(/дни рождения|birthday/i.test(n)) return '#d50000';
+  return legacy||'#4285f4';
+}
+var gcColors={};try{gcColors=JSON.parse(localStorage.getItem('gc_colors')||'{}');}catch(e){}
+function gcEffColor(a){
+  var k=a.gcal_calendar_id;
+  if(k&&gcColors[k]){var def=(gcCals.find(function(c){return c.id===k;})||{}).color;if(def&&a.color===def) return gcColors[k];}
+  return a.color;
+}
+function gcSetCalColor(key,val){
+  gcColors[key]=val;try{localStorage.setItem('gc_colors',JSON.stringify(gcColors));}catch(e){}
+  renderCalendar();
+}
 function calKey(a){return a.gcal_calendar_id||(a.doctor?('doc:'+a.doctor):'app');}
 function calIsLight(hex){
   var m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m) return false;
@@ -5640,9 +5663,11 @@ function renderCalSide(){
   });
   box.innerHTML=order.map(function(k){
     var c=map[k],on=!gcHidden[k];
+    if(gcColors[k]) c={name:c.name,color:gcColors[k]};
     return '<div onclick="gcToggleCal(\''+String(k).replace(/'/g,"\\'")+'\')" style="display:flex;align-items:center;gap:12px;padding:6px 4px;cursor:pointer;border-radius:6px" onmouseover="this.style.background=\'#f1f3f4\'" onmouseout="this.style.background=\'transparent\'">'
       +'<div style="width:18px;height:18px;border-radius:3px;border:2px solid '+c.color+';background:'+(on?c.color:'transparent')+';display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;line-height:1;flex-shrink:0;box-sizing:border-box">'+(on?'✓':'')+'</div>'
-      +'<span style="font-size:14px;color:#3c4043;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</span></div>';
+      +'<span style="font-size:14px;color:#3c4043;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">'+esc(c.name)+'</span>'
+      +'<input type="color" value="'+c.color+'" title="Schimbă culoarea" onclick="event.stopPropagation()" onchange="gcSetCalColor(\''+String(k).replace(/'/g,"\\'")+'\',this.value)" style="width:18px;height:18px;padding:0;border:none;background:none;cursor:pointer;flex-shrink:0;width:auto;height:18px"></div>';
   }).join('')||'<div style="font-size:12px;color:#70757a;padding:4px">Conectează Google Calendar pentru a vedea calendarele.</div>';
 }
 
@@ -5695,7 +5720,7 @@ function renderTimeGrid(appts,days){
       var label=esc(pat.name||a.title);
       var L=lay[a.id]||{col:0,n:1};
       var u=100/L.n,left=L.col*u,width=(L.col===L.n-1)?(100-left):Math.min(100-left,u*1.8);
-      var bg=a.color||'#1a73e8',fg=calIsLight(bg)?'#3c4043':'#fff';
+      var bg=gcEffColor(a)||'#1a73e8',fg=calIsLight(bg)?'#3c4043':'#fff';
       var inner=(em-sm)>=45
         ?'<div style="font-weight:500">'+label+'</div><div style="font-size:11px;opacity:.95">'+startT+' – '+endT+'</div>'
         :'<span style="font-weight:500">'+label+'</span>, '+startT;
