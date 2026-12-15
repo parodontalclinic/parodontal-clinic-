@@ -803,29 +803,29 @@ tr:last-child td{border-bottom:none}
     <div id="tab-calendar" class="tab-content">
       <div style="display:flex;flex-direction:column;height:100vh;background:#fff;font-family:'Google Sans',Roboto,Arial,sans-serif">
         <!-- bara de sus, ca în Google Calendar -->
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;flex-shrink:0;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;flex-shrink:0;flex-wrap:nowrap;overflow:hidden">
           <button onclick="gcToggleSide()" title="Meniu" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:40px;height:40px;border-radius:50%;color:#5f6368">☰</button>
           <div style="display:flex;align-items:center;gap:8px;min-width:190px">
             <img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_32dp.png" style="width:32px;height:32px">
             <span style="font-size:22px;color:#5f6368">Calendar</span>
           </div>
-          <button onclick="calToday()" style="margin-left:16px;border:1px solid #dadce0;background:#fff;border-radius:20px;padding:0 20px;height:36px;font-size:14px;font-weight:500;color:#3c4043;cursor:pointer">Azi</button>
-          <button onclick="calNav(-1)" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">‹</button>
-          <button onclick="calNav(1)" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">›</button>
+          <button onclick="calToday()" style="width:auto;flex:none;margin-left:16px;border:1px solid #dadce0;background:#fff;border-radius:20px;padding:0 20px;height:36px;font-size:14px;font-weight:500;color:#3c4043;cursor:pointer">Azi</button>
+          <button onclick="calNav(-1)" style="width:36px;flex:none;border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">‹</button>
+          <button onclick="calNav(1)" style="width:36px;flex:none;border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">›</button>
           <div id="cal-title" style="font-size:22px;color:#3c4043;min-width:200px"></div>
           <div style="flex:1"></div>
-          <button id="gcal-btn" onclick="toggleGoogleCalendar()" style="font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #dadce0;background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500;color:#3c4043">
+          <button id="gcal-btn" onclick="toggleGoogleCalendar()" style="width:auto;flex:none;white-space:nowrap;font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #dadce0;background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500;color:#3c4043">
             <img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_32dp.png" style="width:16px;height:16px">
             <span id="gcal-btn-label">Conectează Google Calendar</span>
           </button>
-          <button id="gcal-import-btn" onclick="importFromGoogleWithRefresh()" class="hidden" style="font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #16a34a;background:#f0fdf4;cursor:pointer;font-weight:500;color:#16a34a">⟳ Sincronizează</button>
-          <select id="cal-view" onchange="renderCalendar()" style="height:36px;font-size:14px;padding:0 12px;border-radius:18px;border:1px solid #dadce0;background:#fff;color:#3c4043">
+          <button id="gcal-import-btn" onclick="importFromGoogleWithRefresh()" class="hidden" style="width:auto;flex:none;white-space:nowrap;font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #16a34a;background:#f0fdf4;cursor:pointer;font-weight:500;color:#16a34a">⟳ Sincronizează</button>
+          <select id="cal-view" onchange="renderCalendar()" style="width:auto;flex:none;height:36px;font-size:14px;padding:0 12px;border-radius:18px;border:1px solid #dadce0;background:#fff;color:#3c4043">
             <option value="week">Săptămână</option>
             <option value="day">Zi</option>
             <option value="month">Lună</option>
           </select>
           <select id="cal-doctor-filter" onchange="renderCalendar()" style="display:none"><option value="">Toți medicii</option></select>
-          <button onclick="calBackToApp()" style="height:36px;padding:0 16px;border-radius:18px;border:none;background:#0c3560;color:#fff;font-size:13px;font-weight:500;cursor:pointer">← Înapoi la soft</button>
+          <button onclick="calBackToApp()" style="width:auto;flex:none;white-space:nowrap;height:36px;padding:0 16px;border-radius:18px;border:none;background:#0c3560;color:#fff;font-size:13px;font-weight:500;cursor:pointer">← Înapoi la soft</button>
         </div>
         <div style="display:flex;flex:1;min-height:0">
           <!-- panou stânga -->
