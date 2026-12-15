@@ -21,6 +21,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-siz
 .btn-login:hover{background:#185fa5}
 .login-error{color:#ef4444;font-size:13px;text-align:center;margin-top:12px;min-height:20px}
 .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+body.cal-full .sidebar,body.cal-full .topbar,body.cal-full .stats,body.cal-full .tabs-nav{display:none!important}
+body.cal-full .app{grid-template-columns:1fr}
+body.cal-full .main{padding:0;gap:0;overflow:hidden}
 .sidebar{background:#0c3560;display:flex;flex-direction:column;padding:12px 12px 0;position:sticky;top:0;height:100vh;align-self:start;overflow-y:auto}
 .sidebar-logo{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 14px;border-bottom:1px solid rgba(255,255,255,0.1);margin-bottom:8px}
 .logo-box{background:rgba(255,255,255,0.15);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;color:#fff;letter-spacing:1px}
@@ -798,43 +801,44 @@ tr:last-child td{border-bottom:none}
 
     <!-- CALENDAR -->
     <div id="tab-calendar" class="tab-content">
-      <div style="display:flex;flex-direction:column;gap:0;height:calc(100vh - 140px)">
-
-        <!-- Calendar header -->
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;flex-shrink:0;flex-wrap:wrap;gap:8px">
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn" onclick="calNav(-1)" style="padding:6px 12px">‹</button>
-            <div id="cal-title" style="font-size:16px;font-weight:700;color:#0c3560;min-width:180px;text-align:center"></div>
-            <button class="btn" onclick="calNav(1)" style="padding:6px 12px">›</button>
-            <button class="btn" onclick="calToday()" style="padding:6px 12px;font-size:12px">Azi</button>
+      <div style="display:flex;flex-direction:column;height:100vh;background:#fff;font-family:'Google Sans',Roboto,Arial,sans-serif">
+        <!-- bara de sus, ca în Google Calendar -->
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;flex-shrink:0;flex-wrap:wrap">
+          <button onclick="gcToggleSide()" title="Meniu" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:40px;height:40px;border-radius:50%;color:#5f6368">☰</button>
+          <div style="display:flex;align-items:center;gap:8px;min-width:190px">
+            <img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_32dp.png" style="width:32px;height:32px">
+            <span style="font-size:22px;color:#5f6368">Calendar</span>
           </div>
-          <div style="display:flex;gap:6px;align-items:center">
-            <select id="cal-view" onchange="renderCalendar()" style="font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid #e2e8f0">
-              <option value="week">Săptămână</option>
-              <option value="day">Zi</option>
-              <option value="month">Lună</option>
-            </select>
-            <select id="cal-doctor-filter" onchange="renderCalendar()" style="font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid #e2e8f0">
-              <option value="">Toți medicii</option>
-              <option value="Dr. Muradu Alexandru">Dr. Muradu Alexandru</option>
-              <option value="Dr. Muradu Ana">Dr. Muradu Ana</option>
-              <option value="Dr. Gordila Denis">Dr. Gordila Denis</option>
-            </select>
-            <button class="btn btn-primary" onclick="openAppointmentModal()" style="font-size:12px;padding:6px 14px">+ Programare nouă</button>
-            <button id="gcal-btn" onclick="toggleGoogleCalendar()" style="font-size:12px;padding:6px 14px;border-radius:7px;border:1.5px solid #e2e8f0;background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;color:#374151">
-              <img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_32dp.png" style="width:16px;height:16px">
-              <span id="gcal-btn-label">Conectează Google Calendar</span>
-            </button>
-            <button id="gcal-import-btn" onclick="importFromGoogleWithRefresh()" class="hidden" style="font-size:12px;padding:6px 14px;border-radius:7px;border:1.5px solid #16a34a;background:#f0fdf4;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;color:#16a34a">
-              ⟳ Import din Google
-            </button>
-          </div>
-          <!-- Legenda medici -->
-          <div style="display:flex;gap:12px;align-items:center;padding:6px 0" id="cal-legend"></div>
+          <button onclick="calToday()" style="margin-left:16px;border:1px solid #dadce0;background:#fff;border-radius:20px;padding:0 20px;height:36px;font-size:14px;font-weight:500;color:#3c4043;cursor:pointer">Azi</button>
+          <button onclick="calNav(-1)" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">‹</button>
+          <button onclick="calNav(1)" style="border:none;background:transparent;cursor:pointer;font-size:20px;width:36px;height:36px;border-radius:50%;color:#5f6368">›</button>
+          <div id="cal-title" style="font-size:22px;color:#3c4043;min-width:200px"></div>
+          <div style="flex:1"></div>
+          <button id="gcal-btn" onclick="toggleGoogleCalendar()" style="font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #dadce0;background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500;color:#3c4043">
+            <img src="https://www.gstatic.com/images/branding/product/1x/calendar_2020q4_32dp.png" style="width:16px;height:16px">
+            <span id="gcal-btn-label">Conectează Google Calendar</span>
+          </button>
+          <button id="gcal-import-btn" onclick="importFromGoogleWithRefresh()" class="hidden" style="font-size:13px;padding:0 14px;height:36px;border-radius:18px;border:1px solid #16a34a;background:#f0fdf4;cursor:pointer;font-weight:500;color:#16a34a">⟳ Sincronizează</button>
+          <select id="cal-view" onchange="renderCalendar()" style="height:36px;font-size:14px;padding:0 12px;border-radius:18px;border:1px solid #dadce0;background:#fff;color:#3c4043">
+            <option value="week">Săptămână</option>
+            <option value="day">Zi</option>
+            <option value="month">Lună</option>
+          </select>
+          <select id="cal-doctor-filter" onchange="renderCalendar()" style="display:none"><option value="">Toți medicii</option></select>
+          <button onclick="calBackToApp()" style="height:36px;padding:0 16px;border-radius:18px;border:none;background:#0c3560;color:#fff;font-size:13px;font-weight:500;cursor:pointer">← Înapoi la soft</button>
         </div>
-
-        <!-- Calendar grid -->
-        <div id="cal-grid" style="flex:1;overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff"></div>
+        <div style="display:flex;flex:1;min-height:0">
+          <!-- panou stânga -->
+          <div id="gc-side" style="width:256px;flex-shrink:0;padding:8px 12px 12px 16px;overflow-y:auto">
+            <button onclick="openAppointmentModal()" style="display:flex;align-items:center;gap:10px;height:48px;padding:0 22px 0 16px;border-radius:24px;border:none;background:#fff;box-shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);cursor:pointer;font-size:14px;font-weight:500;color:#3c4043;margin:4px 0 20px"><span style="font-size:26px;line-height:1;color:#1a73e8">+</span> Programare nouă</button>
+            <div id="gc-mini"></div>
+            <div style="margin-top:18px;font-size:14px;font-weight:500;color:#3c4043;padding:6px 4px">Calendarele mele</div>
+            <div id="gc-cals"></div>
+          </div>
+          <!-- grila -->
+          <div id="cal-grid" style="flex:1;overflow:auto;border-top:1px solid #dadce0;border-left:1px solid #dadce0;border-radius:16px 0 0 0;background:#fff"></div>
+        </div>
+        <div id="cal-legend" style="display:none"></div>
       </div>
     </div>
 
@@ -3195,6 +3199,7 @@ async function printPdf(){
 }
 
 function switchTabInner(tab){
+  document.body.classList.toggle('cal-full',tab==='calendar');
   document.querySelectorAll('.tab-content').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.tab-btn,.sidebar-btn').forEach(function(el){el.classList.remove('active');});
   document.getElementById('tab-'+tab).classList.add('active');
@@ -5397,6 +5402,10 @@ async function syncFromGoogle(quiet){
     var cals=await gcalListAll('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250');
     if(!cals){showNotif('Nu am putut citi lista de calendare Google. Reconectează Google Calendar.',false);return;}
     cals=cals.filter(function(c){return !/#holiday@|#contacts@|#weather@/.test(c.id)&&c.accessRole!=='freeBusyReader';});
+    var palette=null;
+    try{var pc=await gcalFetch('https://www.googleapis.com/calendar/v3/colors');if(pc&&pc.event) palette=pc.event;}catch(e){}
+    gcCals=cals.map(function(c){return {id:c.id,name:c.summaryOverride||c.summary||c.id,color:c.backgroundColor||'#1a73e8'};});
+    try{localStorage.setItem('gc_cals',JSON.stringify(gcCals));}catch(e){}
     var now=new Date();
     var minD=new Date(now.getFullYear()-1,0,1),maxD=new Date(now.getFullYear()+1,11,31);
     var min=minD.toISOString(),max=maxD.toISOString();
@@ -5417,20 +5426,30 @@ async function syncFromGoogle(quiet){
         var startAt=ev.start.dateTime||(ev.start.date+'T09:00:00');
         var endAt=ev.end?(ev.end.dateTime||(ev.end.date+'T10:00:00')):new Date(new Date(startAt).getTime()+3600000).toISOString();
         var doc=calDoctor||gcalDetectDoctor((ev.summary||'')+' '+(ev.description||''));
-        rows.push({gid:ev.id,title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||'',doctor:doc});
+        var evColor=(ev.colorId&&palette&&palette[ev.colorId])?palette[ev.colorId].background:(cal.backgroundColor||'#1a73e8');
+        rows.push({gid:ev.id,title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||'',doctor:doc,color:evColor,calId:cal.id,calName:cal.summaryOverride||cal.summary||cal.id});
       });
     }
     // programările existente cu legătură Google (o singură interogare)
-    var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,gcal_event_id,patient_id').not('gcal_event_id','is',null);});
+    var hasCalCols=true;
+    var test=await sb.from('appointments').select('gcal_calendar_id').limit(1);
+    if(test.error) hasCalCols=false;
+    var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,color,gcal_event_id,patient_id'+(hasCalCols?',gcal_calendar_id,gcal_calendar_name':'')).not('gcal_event_id','is',null);});
     var byG={};local.forEach(function(x){byG[x.gcal_event_id]=x;});
     var toInsert=[],upd=0;
     for(var r of rows){
       var ex=byG[r.gid];
       if(ex){
-        var same=ex.title===r.title&&new Date(ex.start_at).getTime()===new Date(r.start_at).getTime()&&new Date(ex.end_at).getTime()===new Date(r.end_at).getTime()&&(ex.notes||'')===r.notes;
-        if(!same){await sb.from('appointments').update({title:r.title,start_at:r.start_at,end_at:r.end_at,notes:r.notes}).eq('id',ex.id);upd++;}
+        var same=ex.title===r.title&&new Date(ex.start_at).getTime()===new Date(r.start_at).getTime()&&new Date(ex.end_at).getTime()===new Date(r.end_at).getTime()&&(ex.notes||'')===r.notes&&(ex.color||'')===r.color&&(!hasCalCols||ex.gcal_calendar_id===r.calId);
+        if(!same){
+          var up={title:r.title,start_at:r.start_at,end_at:r.end_at,notes:r.notes,color:r.color};
+          if(hasCalCols){up.gcal_calendar_id=r.calId;up.gcal_calendar_name=r.calName;}
+          await sb.from('appointments').update(up).eq('id',ex.id);upd++;
+        }
       } else {
-        toInsert.push({title:r.title,start_at:r.start_at,end_at:r.end_at,doctor:r.doctor,color:getDoctorColor(r.doctor)||'#64748b',notes:r.notes,gcal_event_id:r.gid});
+        var ob={title:r.title,start_at:r.start_at,end_at:r.end_at,doctor:r.doctor,color:r.color,notes:r.notes,gcal_event_id:r.gid};
+        if(hasCalCols){ob.gcal_calendar_id=r.calId;ob.gcal_calendar_name=r.calName;}
+        toInsert.push(ob);
       }
     }
     var ins=0;
@@ -5523,6 +5542,7 @@ async function onDoctorColorChange(doctor, color){
 }
 
 async function loadCalendar(){
+  gcMini=new Date(cal_date);
   // Render doctor legend with color pickers
   var legend=document.getElementById('cal-legend');
   if(legend){
@@ -5559,83 +5579,143 @@ function renderCalendar(){
   var view=document.getElementById('cal-view')?document.getElementById('cal-view').value:'week';
   var docFilter=document.getElementById('cal-doctor-filter')?document.getElementById('cal-doctor-filter').value:'';
   var appts=docFilter?cal_appointments.filter(function(a){return a.doctor===docFilter;}):cal_appointments;
+  appts=appts.filter(function(a){return !gcHidden[calKey(a)];});
+  renderCalSide();
   if(view==='week') renderWeekView(appts);
   else if(view==='day') renderDayView(appts);
   else renderMonthView(appts);
 }
 
-function renderWeekView(appts){
-  var dow=cal_date.getDay();var diff=cal_date.getDate()-(dow===0?6:dow-1);
-  var weekStart=new Date(cal_date);weekStart.setDate(diff);weekStart.setHours(0,0,0,0);
-  var days=[];
-  for(var i=0;i<7;i++){var d=new Date(weekStart.getTime()+i*24*60*60*1000);days.push(d);}
+var CAL_HOUR_H=52,CAL_START_H=0,CAL_END_H=24;
+var gcHidden={};try{gcHidden=JSON.parse(localStorage.getItem('gc_hidden')||'{}');}catch(e){}
+var gcCals=[];try{gcCals=JSON.parse(localStorage.getItem('gc_cals')||'[]');}catch(e){}
+var gcMini=new Date();
+function calKey(a){return a.gcal_calendar_id||(a.doctor?('doc:'+a.doctor):'app');}
+function calIsLight(hex){
+  var m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m) return false;
+  var n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255;
+  return (0.299*r+0.587*g+0.114*b)>186;
+}
+function calBackToApp(){switchTab('patients');}
+function gcToggleSide(){var e=document.getElementById('gc-side');e.style.display=e.style.display==='none'?'':'none';}
+function gcToggleCal(key){
+  gcHidden[key]=!gcHidden[key];
+  try{localStorage.setItem('gc_hidden',JSON.stringify(gcHidden));}catch(e){}
+  renderCalendar();renderCalSide();
+}
+function gcMiniNav(dir){gcMini=new Date(gcMini.getFullYear(),gcMini.getMonth()+dir,1);renderMiniCal();}
+function gcPickDate(iso){cal_date=new Date(iso);gcMini=new Date(cal_date);loadCalendar();}
+function renderMiniCal(){
+  var box=document.getElementById('gc-mini');if(!box) return;
+  var y=gcMini.getFullYear(),m=gcMini.getMonth();
+  var first=new Date(y,m,1),lead=(first.getDay()+6)%7;
+  var start=new Date(y,m,1-lead);
   var today=new Date();today.setHours(0,0,0,0);
-  var dayNames=['Lun','Mar','Mie','Joi','Vin','Sâm','Dum'];
-  document.getElementById('cal-title').textContent=
-    weekStart.toLocaleDateString('ro-RO',{day:'numeric',month:'long'})+' – '+
-    days[6].toLocaleDateString('ro-RO',{day:'numeric',month:'long',year:'numeric'});
-  var HOUR_H=48; // px per hour
-  var START_H=7; // first hour shown
-  var END_H=21;
-  var TOTAL_H=(END_H-START_H)*HOUR_H;
-  var hours=[];for(var h=START_H;h<=END_H;h++)hours.push(h);
-
-  // Header
-  var html='<div style="display:flex;position:sticky;top:0;z-index:3;background:#fff;border-bottom:2px solid #e2e8f0">'
-    +'<div style="width:44px;flex-shrink:0"></div>'
-    +days.map(function(d,i){
-      var isToday=d.getTime()===today.getTime();
-      return'<div class="cal-day-col" style="text-align:center;padding:8px 4px;background:'+(isToday?'#eff6ff':'#fff')+';">'
-        +'<div style="font-size:11px;color:#64748b">'+dayNames[i]+'</div>'
-        +'<div style="font-size:16px;font-weight:700;width:28px;height:28px;border-radius:50%;background:'+(isToday?'#0c3560':'transparent')+';color:'+(isToday?'#fff':'#1e293b')+';display:flex;align-items:center;justify-content:center;margin:0 auto">'+d.getDate()+'</div></div>';
-    }).join('')+'</div>';
-
-  // Body
-  html+='<div style="display:flex;overflow-y:auto;max-height:calc(100% - 60px)">';
-
-  // Time labels
-  html+='<div style="width:44px;flex-shrink:0;position:relative">';
-  hours.forEach(function(h){
-    html+='<div style="height:'+ HOUR_H+'px;border-top:1px solid #f1f5f9;font-size:10px;color:#94a3b8;text-align:right;padding:2px 6px 0 0">'+(h<=20?h+':00':'')+'</div>';
+  var cd=new Date(cal_date);cd.setHours(0,0,0,0);
+  var view=document.getElementById('cal-view')?document.getElementById('cal-view').value:'week';
+  var wk0=new Date(cd.getFullYear(),cd.getMonth(),cd.getDate()-((cd.getDay()+6)%7)),wk1=new Date(wk0.getFullYear(),wk0.getMonth(),wk0.getDate()+7);
+  var h='<div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px 6px"><span style="font-size:14px;font-weight:500;color:#3c4043;text-transform:capitalize">'+first.toLocaleDateString('ro-RO',{month:'long',year:'numeric'})+'</span><span>'
+    +'<button onclick="gcMiniNav(-1)" style="border:none;background:transparent;cursor:pointer;font-size:18px;width:28px;height:28px;border-radius:50%;color:#5f6368">‹</button>'
+    +'<button onclick="gcMiniNav(1)" style="border:none;background:transparent;cursor:pointer;font-size:18px;width:28px;height:28px;border-radius:50%;color:#5f6368">›</button></span></div>'
+    +'<div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:#70757a">'
+    +['L','M','M','J','V','S','D'].map(function(x){return '<div style="height:26px;line-height:26px">'+x+'</div>';}).join('');
+  for(var i=0;i<42;i++){
+    var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
+    var isT=d.getTime()===today.getTime(),inM=d.getMonth()===m;
+    var inWeek=view==='week'&&d>=wk0&&d<wk1,isSel=view!=='week'&&d.getTime()===cd.getTime();
+    var bg=isT?'#1a73e8':(isSel?'#d2e3fc':'transparent');
+    var col=isT?'#fff':(inM?'#3c4043':'#70757a');
+    h+='<div style="display:flex;justify-content:center;background:'+(inWeek&&!isT?'#e8f0fe':'transparent')+';'+(inWeek?'':'')+'"><div onclick="gcPickDate(\''+d.toISOString()+'\')" style="width:28px;height:28px;line-height:28px;border-radius:50%;font-size:12px;cursor:pointer;background:'+bg+';color:'+col+';'+(isT?'font-weight:700':'')+'">'+d.getDate()+'</div></div>';
+  }
+  box.innerHTML=h+'</div>';
+}
+function renderCalSide(){
+  renderMiniCal();
+  var box=document.getElementById('gc-cals');if(!box) return;
+  var map={},order=[];
+  gcCals.forEach(function(c){if(!map[c.id]){map[c.id]={name:c.name,color:c.color};order.push(c.id);}});
+  cal_appointments.forEach(function(a){
+    var k=calKey(a);
+    if(!map[k]){map[k]={name:a.gcal_calendar_name||a.doctor||'Programări din soft',color:a.color||'#1a73e8'};order.push(k);}
   });
+  box.innerHTML=order.map(function(k){
+    var c=map[k],on=!gcHidden[k];
+    return '<div onclick="gcToggleCal(\''+String(k).replace(/'/g,"\\'")+'\')" style="display:flex;align-items:center;gap:12px;padding:6px 4px;cursor:pointer;border-radius:6px" onmouseover="this.style.background=\'#f1f3f4\'" onmouseout="this.style.background=\'transparent\'">'
+      +'<div style="width:18px;height:18px;border-radius:3px;border:2px solid '+c.color+';background:'+(on?c.color:'transparent')+';display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;line-height:1;flex-shrink:0;box-sizing:border-box">'+(on?'✓':'')+'</div>'
+      +'<span style="font-size:14px;color:#3c4043;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</span></div>';
+  }).join('')||'<div style="font-size:12px;color:#70757a;padding:4px">Conectează Google Calendar pentru a vedea calendarele.</div>';
+}
+
+function renderTimeGrid(appts,days){
+  var H=CAL_HOUR_H,S=CAL_START_H,E=CAL_END_H,TOTAL=(E-S)*H;
+  var today=new Date();today.setHours(0,0,0,0);
+  var names=['LUN','MAR','MIE','JOI','VIN','SÂM','DUM'];
+  var d0=days[0],d1=days[days.length-1];
+  var title;
+  if(days.length===1) title=d0.toLocaleDateString('ro-RO',{day:'numeric',month:'long',year:'numeric'});
+  else if(d0.getMonth()===d1.getMonth()) title=d0.toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
+  else if(d0.getFullYear()===d1.getFullYear()) title=d0.toLocaleDateString('ro-RO',{month:'short'})+' – '+d1.toLocaleDateString('ro-RO',{month:'short',year:'numeric'});
+  else title=d0.toLocaleDateString('ro-RO',{month:'short',year:'numeric'})+' – '+d1.toLocaleDateString('ro-RO',{month:'short',year:'numeric'});
+  document.getElementById('cal-title').textContent=title.charAt(0).toUpperCase()+title.slice(1);
+  var grid=document.getElementById('cal-grid');var oldTop=grid.scrollTop;
+  var html='<div style="position:sticky;top:0;z-index:20;background:#fff;display:flex;border-bottom:1px solid #dadce0">'
+    +'<div style="width:56px;flex-shrink:0;font-size:10px;color:#70757a;display:flex;align-items:flex-end;padding:0 0 8px 10px">GMT+2</div>'
+    +days.map(function(d){
+      var isT=d.getTime()===today.getTime(),wd=(d.getDay()+6)%7;
+      return '<div style="flex:1;min-width:0;text-align:center;padding:8px 0 4px">'
+        +'<div style="font-size:11px;font-weight:500;letter-spacing:.8px;color:'+(isT?'#1a73e8':'#70757a')+'">'+names[wd]+'</div>'
+        +'<div style="width:46px;height:46px;line-height:46px;margin:2px auto 0;border-radius:50%;font-size:26px;color:'+(isT?'#fff':'#3c4043')+';background:'+(isT?'#1a73e8':'transparent')+'">'+d.getDate()+'</div></div>';
+    }).join('')+'</div>';
+  html+='<div style="display:flex;position:relative">';
+  html+='<div style="width:56px;flex-shrink:0">';
+  for(var h=S;h<E;h++) html+='<div style="height:'+H+'px;position:relative">'+(h>S?'<span style="position:absolute;top:-7px;right:8px;font-size:10px;color:#70757a;background:#fff;padding-left:2px">'+String(h).padStart(2,'0')+':00</span>':'')+'</div>';
   html+='</div>';
-
-  // Day columns
-  days.forEach(function(d,di){
+  var lines='repeating-linear-gradient(to bottom,transparent 0,transparent '+(H-1)+'px,#dadce0 '+(H-1)+'px,#dadce0 '+H+'px)';
+  days.forEach(function(d){
+    var dayStart=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
     var dayAppts=appts.filter(function(a){
-      var ad=new Date(a.start_at);ad.setHours(0,0,0,0);
-      return ad.getTime()===d.getTime();
+      var t=new Date(a.start_at);return new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()===dayStart;
     });
-    html+='<div class="cal-day-col" data-date="'+d.toISOString()+'" style="position:relative;height:'+(TOTAL_H+HOUR_H)+'px;cursor:pointer" onclick="calColumnClick(event,\''+d.toISOString()+'\')">'
-      // Hour grid lines
-      +hours.map(function(h,hi){
-        return'<div style="position:absolute;left:0;right:0;top:'+(hi*HOUR_H)+'px;height:'+ HOUR_H+'px;border-top:1px solid #f1f5f9"></div>';
-      }).join('');
-
-    // Aranjare programări suprapuse: una lângă alta, pe coloane
     var lay=calOverlapLayout(dayAppts);
-    // Render events with absolute positioning
+    html+='<div class="cal-day-col" style="position:relative;height:'+TOTAL+'px;cursor:pointer;border-left:1px solid #dadce0;background-image:'+lines+'" onclick="calColumnClick(event,\''+d.toISOString()+'\')">';
+    if(dayStart===today.getTime()){
+      var nw=new Date(),nm=nw.getHours()*60+nw.getMinutes()-S*60;
+      if(nm>=0&&nm<=(E-S)*60) html+='<div style="position:absolute;left:0;right:0;top:'+(nm/60*H)+'px;border-top:2px solid #ea4335;z-index:15;pointer-events:none"><div style="position:absolute;left:-6px;top:-7px;width:12px;height:12px;border-radius:50%;background:#ea4335"></div></div>';
+    }
     dayAppts.forEach(function(a){
-      var startD=new Date(a.start_at);
-      var endD=new Date(a.end_at);
-      var startMins=(startD.getHours()-START_H)*60+startD.getMinutes();
-      var endMins=(endD.getHours()-START_H)*60+endD.getMinutes();
-      if(endMins<=0||startMins>=(END_H-START_H)*60) return;
-      startMins=Math.max(0,startMins);
-      endMins=Math.min((END_H-START_H)*60,endMins);
-      var top=startMins/60*HOUR_H;
-      var height=Math.max(20,(endMins-startMins)/60*HOUR_H-2);
-      var startT=startD.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
-      var endT=endD.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+      var sD=new Date(a.start_at),eD=new Date(a.end_at);
+      var sm=(sD.getTime()-dayStart)/60000-S*60,em=(eD.getTime()-dayStart)/60000-S*60;
+      if(!(em>sm)) em=sm+30;
+      sm=Math.max(0,sm);em=Math.min((E-S)*60,em);
+      if(em<=sm) return;
+      var top=sm/60*H,height=Math.max(18,(em-sm)/60*H-2);
+      var tf=function(x){return x.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',hour12:false});};
+      var startT=tf(sD),endT=tf(eD);
       var pat=a.patients||{};
-      html+='<div class="cal-event-abs" id="evt-'+a.id+'" data-id="'+a.id+'" '        +'style="position:absolute;left:calc('+((lay[a.id]?lay[a.id].col:0)*100/(lay[a.id]?lay[a.id].n:1))+'% + 2px);width:calc('+(100/(lay[a.id]?lay[a.id].n:1))+'% - 4px);top:'+top+'px;height:'+height+'px;background:'+a.color+';border-radius:5px;padding:3px 6px;color:#fff;font-size:11px;font-weight:600;overflow:hidden;cursor:grab;user-select:none;z-index:1;border:1px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,0.2)"'        +' onclick="event.stopPropagation();editAppointment(\''+ a.id+'\')"'        +' title="'+startT+'-'+endT+' · '+esc(pat.name||'')+' — '+esc(a.title)+(a.doctor?' · '+esc(a.doctor):'')+'">'        +startT+'-'+endT+' '+esc(pat.name||a.title)        +'<div class="cal-resize-handle" data-id="'+a.id+'" style="position:absolute;bottom:0;left:0;right:0;height:6px;cursor:ns-resize;background:rgba(255,255,255,0.3);border-radius:0 0 5px 5px"></div>'        +'</div>';
+      var label=esc(pat.name||a.title);
+      var L=lay[a.id]||{col:0,n:1};
+      var u=100/L.n,left=L.col*u,width=(L.col===L.n-1)?(100-left):Math.min(100-left,u*1.8);
+      var bg=a.color||'#1a73e8',fg=calIsLight(bg)?'#3c4043':'#fff';
+      var inner=(em-sm)>=45
+        ?'<div style="font-weight:500">'+label+'</div><div style="font-size:11px;opacity:.95">'+startT+' – '+endT+'</div>'
+        :'<span style="font-weight:500">'+label+'</span>, '+startT;
+      html+='<div class="cal-event-abs" id="evt-'+a.id+'" data-id="'+a.id+'" style="position:absolute;left:calc('+left+'% + 1px);width:calc('+width+'% - 3px);top:'+top+'px;height:'+height+'px;background:'+bg+';color:'+fg+';border:1px solid #fff;border-radius:6px;padding:2px 6px;font-size:12px;line-height:1.3;overflow:hidden;cursor:pointer;user-select:none;z-index:'+(2+L.col)+';box-sizing:border-box" '
+        +'onclick="event.stopPropagation();editAppointment(\''+a.id+'\')" title="'+startT+'–'+endT+' · '+esc(pat.name||'')+' '+esc(a.title)+(a.doctor?' · '+esc(a.doctor):'')+'">'
+        +inner
+        +'<div class="cal-resize-handle" data-id="'+a.id+'" style="position:absolute;bottom:0;left:0;right:0;height:5px;cursor:ns-resize"></div></div>';
     });
     html+='</div>';
   });
   html+='</div>';
-
-  document.getElementById('cal-grid').innerHTML=html;
+  grid.innerHTML=html;
+  if(!window._calScrolled){grid.scrollTop=7*H;window._calScrolled=true;} else grid.scrollTop=oldTop;
   initDragDrop();
+}
+function renderWeekView(appts){
+  var dow=cal_date.getDay();var diff=cal_date.getDate()-(dow===0?6:dow-1);
+  var ws=new Date(cal_date);ws.setDate(diff);ws.setHours(0,0,0,0);
+  var days=[];for(var i=0;i<7;i++) days.push(new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+i));
+  renderTimeGrid(appts,days);
 }
 
 function calOverlapLayout(list){
@@ -5671,7 +5751,7 @@ function calColumnClick(e, isoDate){
   var col=e.currentTarget;
   var rect=col.getBoundingClientRect();
   var y=e.clientY-rect.top;
-  var HOUR_H=48;var START_H=7;
+  var HOUR_H=CAL_HOUR_H;var START_H=CAL_START_H;
   var hourOffset=Math.floor(y/HOUR_H);
   var mins=Math.round((y%HOUR_H)/HOUR_H*2)*30;
   var d=new Date(isoDate);
@@ -5681,7 +5761,7 @@ function calColumnClick(e, isoDate){
 
 function initDragDrop(){
   if(typeof interact==='undefined') return;
-  var HOUR_H=48;var START_H=7;
+  var HOUR_H=CAL_HOUR_H;var START_H=CAL_START_H;
   // Drag
   interact('.cal-event-abs').draggable({
     listeners:{
@@ -5745,35 +5825,8 @@ async function updateApptTime(id,newStart,newEnd){
 }
 
 function renderDayView(appts){
-  var today=new Date(cal_date);today.setHours(0,0,0,0);
-  document.getElementById('cal-title').textContent=cal_date.toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  var hours=[];for(var h=7;h<=20;h++)hours.push(h);
-  var dayAppts=appts.filter(function(a){
-    var ad=new Date(a.start_at);ad.setHours(0,0,0,0);return ad.getTime()===today.getTime();
-  });
-  var html='<div style="display:flex">'
-    +'<div style="width:44px;flex-shrink:0">'
-    +hours.map(function(h){return'<div class="cal-hour-cell cal-time-label">'+h+':00</div>';}).join('')
-    +'</div>'
-    +'<div class="cal-day-col" style="min-height:100%" onclick="openAppointmentModalAtTime(\''+cal_date.toISOString()+'\')">>'
-    +hours.map(function(h){
-      var hourAppts=dayAppts.filter(function(a){return new Date(a.start_at).getHours()===h;});
-      return'<div class="cal-hour-cell" style="padding:2px 8px">'
-        +hourAppts.map(function(a){
-          var pat=a.patients||{};
-          var startT=new Date(a.start_at).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
-          var endT=new Date(a.end_at).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
-          return'<div class="cal-event" style="background:'+a.color+';margin-bottom:4px;padding:6px 8px;font-size:12px" onclick="event.stopPropagation();editAppointment(\''+a.id+'\')">'
-            +'<div style="font-weight:700">'+startT+' – '+endT+'</div>'
-            +'<div>'+esc(pat.name||a.title)+'</div>'
-            +'<div style="opacity:0.85">'+esc(a.title)+'</div>'
-            +(a.doctor?'<div style="opacity:0.75;font-size:10px">'+esc(a.doctor)+'</div>':'')
-            +'</div>';
-        }).join('')
-        +'</div>';
-    }).join('')
-    +'</div></div>';
-  document.getElementById('cal-grid').innerHTML=html;
+  var d=new Date(cal_date.getFullYear(),cal_date.getMonth(),cal_date.getDate());
+  renderTimeGrid(appts,[d]);
 }
 
 function renderMonthView(appts){
