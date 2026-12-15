@@ -3211,7 +3211,9 @@ function switchTabInner(tab){
 
   if(tab==='calendar'){
     loadCalendar().then(function(){
-      if(gcal_accessToken) syncFromGoogle();
+      if(gcal_accessToken&&Date.now()>gcal_tokenExpiry-60000) gcal_accessToken=null;
+      if(gcal_accessToken) syncFromGoogle(true);
+      else { updateGcalBtn(false); try{ if(localStorage.getItem('gcal_was_connected')) requestGoogleToken(function(){syncFromGoogle(true);},true); }catch(e){} }
     });
   }
 }
@@ -5209,6 +5211,7 @@ var gcal_tokenClient=null;
 var gcal_accessToken=null;
 var gcal_calendarId='primary';
 var gcal_syncing=false;
+var gcal_tokenExpiry=0;
 
 function importFromGoogleWithRefresh(){
   // Always get a fresh token before importing
@@ -5243,7 +5246,7 @@ function toggleGoogleCalendar(){
   if(gcal_accessToken){
     // Disconnect
     gcal_accessToken=null;
-    localStorage.removeItem('gcal_token');
+    localStorage.removeItem('gcal_token');try{localStorage.removeItem('gcal_was_connected');}catch(e){}
     updateGcalBtn(false);
     showNotif('Google Calendar deconectat.');
   } else {
@@ -5253,37 +5256,40 @@ function toggleGoogleCalendar(){
   }
 }
 
-function requestGoogleToken(callback){
+function requestGoogleToken(callback,silent){
   if(!window.google||!window.google.accounts){
     // Load GSI script first
     var script=document.createElement('script');
     script.src='https://accounts.google.com/gsi/client';
     script.onload=function(){
-      setTimeout(function(){initGoogleCalendarClient(callback);},300);
+      setTimeout(function(){initGoogleCalendarClient(callback,silent);},300);
     };
     document.head.appendChild(script);
   } else {
-    initGoogleCalendarClient(callback);
+    initGoogleCalendarClient(callback,silent);
   }
 }
 
-function initGoogleCalendarClient(callback){
+function initGoogleCalendarClient(callback,silent){
   gcal_tokenClient=window.google.accounts.oauth2.initTokenClient({
     client_id:GCAL_CLIENT_ID,
     scope:GCAL_SCOPES,
     login_hint:'parodontalclinic@gmail.com',
     callback:function(resp){
-      if(resp.error){showNotif('Eroare Google: '+resp.error,false);return;}
+      if(resp.error){if(!silent)showNotif('Eroare Google: '+resp.error,false);return;}
       gcal_accessToken=resp.access_token;
+      gcal_tokenExpiry=Date.now()+((resp.expires_in||3600)*1000);
+      try{localStorage.setItem('gcal_was_connected','1');}catch(e){}
       updateGcalBtn(true);
       // Verify which account we got
       gcalFetch('https://www.googleapis.com/oauth2/v3/userinfo').then(function(info){
         if(info) console.log('Connected as:',info.email);
-        showNotif('✓ Conectat ca: '+(info?info.email:'unknown'));
+        if(!silent) showNotif('✓ Conectat ca: '+(info?info.email:'unknown'));
       });
       if(callback) callback();
     },
-    prompt:'select_account'
+    prompt:silent?'':'select_account',
+    error_callback:function(){}
   });
   gcal_tokenClient.requestAccessToken();
 }
@@ -5294,7 +5300,12 @@ async function gcalFetch(url, method, body){
   if(body) opts.body=JSON.stringify(body);
   try{
     var resp=await fetch(url,opts);
-    if(resp.status===401||resp.status===403){
+    if(resp.status===403){
+      console.error('GCal 403:',await resp.text());
+      window._gcalLastErr=403;
+      return null;
+    }
+    if(resp.status===401){
       gcal_accessToken=null;
       localStorage.removeItem('gcal_token');
       updateGcalBtn(false);
@@ -5356,74 +5367,101 @@ async function syncApptToGoogle(appt){
   }
 }
 
-async function syncFromGoogle(){
-  if(!gcal_accessToken){showNotif('Conectează Google Calendar mai întâi!',false);return;}
-  showNotif('⟳ Se caută calendare Google...');
-
-  // First, list all calendars to find the right one
-  var cals=await gcalFetch('https://www.googleapis.com/calendar/v3/users/me/calendarList');
-  if(!cals){
-    gcal_accessToken=null;localStorage.removeItem('gcal_token');updateGcalBtn(false);
-    showNotif('Token expirat. Reconectează Google Calendar.',false);return;
+async function gcalListAll(baseUrl){
+  // citește TOATE paginile (nextPageToken); returnează null la eroare
+  var all=[],token='';
+  for(var i=0;i<60;i++){
+    var d=await gcalFetch(baseUrl+(token?'&pageToken='+encodeURIComponent(token):''));
+    if(!d) return null;
+    (d.items||[]).forEach(function(x){all.push(x);});
+    if(!d.nextPageToken) break;
+    token=d.nextPageToken;
   }
-
-  var calNames=(cals.items||[]).map(function(c){return c.summary+'('+c.accessRole+')';}).join(', ');
-  console.log('Calendars found:', calNames);
-  showNotif('Calendare găsite: '+calNames);
-
-  // Try each calendar for events
-  var now=new Date();
-  var min=new Date(now.getFullYear()-1,0,1).toISOString();
-  var max=new Date(now.getFullYear()+1,11,31).toISOString();
-  var imported=0;var updated=0;var totalFound=0;
-
-  for(var cal of (cals.items||[])){
-    var calId=encodeURIComponent(cal.id);
-    var url='https://www.googleapis.com/calendar/v3/calendars/'+calId+'/events'
-      +'?timeMin='+encodeURIComponent(min)
-      +'&timeMax='+encodeURIComponent(max)
-      +'&singleEvents=true&orderBy=startTime&maxResults=500';
-    var data=await gcalFetch(url);
-    if(!data||!data.items||!data.items.length) continue;
-    totalFound+=data.items.length;
-    console.log('Calendar "'+cal.summary+'": '+data.items.length+' events');
-
-    for(var ev of data.items){
-      if(!ev.start) continue;
-      var startAt=ev.start.dateTime||ev.start.date+'T09:00:00';
-      var endAt=ev.end?(ev.end.dateTime||ev.end.date+'T10:00:00'):new Date(new Date(startAt).getTime()+60*60*1000).toISOString();
-      var supId=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.supabaseId;
-      if(supId) continue;
-      var{data:existing}=await sb.from('appointments').select('id').eq('gcal_event_id',ev.id);
-      if(existing&&existing.length){
-        await sb.from('appointments').update({title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||''}).eq('gcal_event_id',ev.id);
-        updated++;
+  return all;
+}
+function gcalDetectDoctor(text){
+  var t=(text||'').toLowerCase();if(!t) return '';
+  var found='';
+  Object.keys(DOCTOR_COLORS).forEach(function(doc){
+    var toks=doc.toLowerCase().replace(/^dr\.?\s*/,'').split(/\s+/).filter(Boolean);
+    if(toks.length&&toks.every(function(k){return t.indexOf(k)>=0;})) found=doc;
+  });
+  return found;
+}
+async function syncFromGoogle(quiet){
+  if(!gcal_accessToken){if(!quiet)showNotif('Conectează Google Calendar mai întâi!',false);return;}
+  if(window._gcalSyncBusy) return;
+  window._gcalSyncBusy=true;
+  try{
+    if(!quiet) showNotif('⟳ Se citesc programările din Google Calendar...');
+    var cals=await gcalListAll('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250');
+    if(!cals){showNotif('Nu am putut citi lista de calendare Google. Reconectează Google Calendar.',false);return;}
+    cals=cals.filter(function(c){return !/#holiday@|#contacts@|#weather@/.test(c.id)&&c.accessRole!=='freeBusyReader';});
+    var now=new Date();
+    var minD=new Date(now.getFullYear()-1,0,1),maxD=new Date(now.getFullYear()+1,11,31);
+    var min=minD.toISOString(),max=maxD.toISOString();
+    var seen={},rows=[],failed=[];
+    for(var cal of cals){
+      var calId=encodeURIComponent(cal.id);
+      var url='https://www.googleapis.com/calendar/v3/calendars/'+calId+'/events'
+        +'?timeMin='+encodeURIComponent(min)+'&timeMax='+encodeURIComponent(max)
+        +'&singleEvents=true&orderBy=startTime&maxResults=2500';
+      var evs=await gcalListAll(url);
+      if(evs===null){failed.push(cal.summary);continue;}
+      var calDoctor=gcalDetectDoctor(cal.summary);
+      evs.forEach(function(ev){
+        if(!ev.start||ev.status==='cancelled') return;
+        seen[ev.id]=1;
+        var sup=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.supabaseId;
+        if(sup) return; // creat din aplicație, există deja local
+        var startAt=ev.start.dateTime||(ev.start.date+'T09:00:00');
+        var endAt=ev.end?(ev.end.dateTime||(ev.end.date+'T10:00:00')):new Date(new Date(startAt).getTime()+3600000).toISOString();
+        var doc=calDoctor||gcalDetectDoctor((ev.summary||'')+' '+(ev.description||''));
+        rows.push({gid:ev.id,title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||'',doctor:doc});
+      });
+    }
+    // programările existente cu legătură Google (o singură interogare)
+    var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,gcal_event_id,patient_id').not('gcal_event_id','is',null);});
+    var byG={};local.forEach(function(x){byG[x.gcal_event_id]=x;});
+    var toInsert=[],upd=0;
+    for(var r of rows){
+      var ex=byG[r.gid];
+      if(ex){
+        var same=ex.title===r.title&&new Date(ex.start_at).getTime()===new Date(r.start_at).getTime()&&new Date(ex.end_at).getTime()===new Date(r.end_at).getTime()&&(ex.notes||'')===r.notes;
+        if(!same){await sb.from('appointments').update({title:r.title,start_at:r.start_at,end_at:r.end_at,notes:r.notes}).eq('id',ex.id);upd++;}
       } else {
-        // Detect doctor from calendar name
-        var evDoctor='';
-        if(/muradu.*alex/i.test(cal.summary)) evDoctor='Dr. Muradu Alexandru';
-        else if(/muradu.*ana/i.test(cal.summary)) evDoctor='Dr. Muradu Ana';
-        var evColor=getDoctorColor(evDoctor)||'#64748b';
-        var{error}=await sb.from('appointments').insert([{
-          title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,
-          doctor:evDoctor,color:evColor,notes:ev.description||'',gcal_event_id:ev.id
-        }]);
-        if(!error) imported++;
+        toInsert.push({title:r.title,start_at:r.start_at,end_at:r.end_at,doctor:r.doctor,color:getDoctorColor(r.doctor)||'#64748b',notes:r.notes,gcal_event_id:r.gid});
       }
     }
-  }
-
-  await loadCalendar();
-  if(totalFound===0){
-    showNotif('Google Calendar este gol în perioada mai 2025 - aug 2026 ('+( cals.items||[]).length+' calendare scanate).');
-  } else {
-    showNotif('✓ GCal: '+imported+' noi + '+updated+' actualizate din '+totalFound+' events. Navighează la datele programărilor!');
-    // Navigate to first imported event's date if any
-    if(imported>0){
-      showNotif('✓ '+imported+' programări importate! Navighează la data lor în calendar.');
+    var ins=0;
+    for(var i=0;i<toInsert.length;i+=100){
+      var ch=toInsert.slice(i,i+100);
+      var rr=await sb.from('appointments').insert(ch);
+      if(rr.error){console.error('insert appts',rr.error);failed.push('salvare: '+rr.error.message);}
+      else ins+=ch.length;
     }
-  }
+    // programări șterse din Google → șterse și local (doar importate, fără pacient legat, doar dacă toate calendarele s-au citit)
+    var del=0;
+    if(!failed.length){
+      for(var x of local){
+        if(seen[x.gcal_event_id]||x.patient_id) continue;
+        var st=new Date(x.start_at);
+        if(st<minD||st>maxD) continue;
+        await sb.from('appointments').delete().eq('id',x.id);del++;
+      }
+    }
+    await loadCalendar();
+    var msg='✓ Google Calendar: '+ins+' noi, '+upd+' actualizate'+(del?', '+del+' șterse (eliminate din Google)':'')+' · '+Object.keys(seen).length+' evenimente în '+cals.length+' calendare.';
+    if(failed.length) showNotif('⚠️ Nu s-au putut citi: '+failed.join(', ')+'. '+msg,false);
+    else if(!quiet||ins||upd||del) showNotif(msg);
+  }catch(e){
+    console.error(e);showNotif('Eroare sincronizare Google: '+(e.message||e),false);
+  }finally{window._gcalSyncBusy=false;}
 }
+setInterval(function(){
+  var t=document.getElementById('tab-calendar');
+  if(gcal_accessToken&&t&&t.classList.contains('active')&&Date.now()<gcal_tokenExpiry-60000) syncFromGoogle(true);
+},5*60000);
 
 function gcalColorId(hex){
   // Map hex colors to Google Calendar color IDs
