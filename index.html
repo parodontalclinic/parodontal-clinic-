@@ -5612,6 +5612,8 @@ function renderWeekView(appts){
         return'<div style="position:absolute;left:0;right:0;top:'+(hi*HOUR_H)+'px;height:'+ HOUR_H+'px;border-top:1px solid #f1f5f9"></div>';
       }).join('');
 
+    // Aranjare programări suprapuse: una lângă alta, pe coloane
+    var lay=calOverlapLayout(dayAppts);
     // Render events with absolute positioning
     dayAppts.forEach(function(a){
       var startD=new Date(a.start_at);
@@ -5626,7 +5628,7 @@ function renderWeekView(appts){
       var startT=startD.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
       var endT=endD.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
       var pat=a.patients||{};
-      html+='<div class="cal-event-abs" id="evt-'+a.id+'" data-id="'+a.id+'" '        +'style="position:absolute;left:2px;right:2px;top:'+top+'px;height:'+height+'px;background:'+a.color+';border-radius:5px;padding:3px 6px;color:#fff;font-size:11px;font-weight:600;overflow:hidden;cursor:grab;user-select:none;z-index:1;box-shadow:0 1px 3px rgba(0,0,0,0.2)"'        +' onclick="event.stopPropagation();editAppointment(\''+ a.id+'\')"'        +' title="'+esc(pat.name||'')+' — '+esc(a.title)+'">'        +startT+'-'+endT+' '+esc(pat.name||a.title)        +'<div class="cal-resize-handle" data-id="'+a.id+'" style="position:absolute;bottom:0;left:0;right:0;height:6px;cursor:ns-resize;background:rgba(255,255,255,0.3);border-radius:0 0 5px 5px"></div>'        +'</div>';
+      html+='<div class="cal-event-abs" id="evt-'+a.id+'" data-id="'+a.id+'" '        +'style="position:absolute;left:calc('+((lay[a.id]?lay[a.id].col:0)*100/(lay[a.id]?lay[a.id].n:1))+'% + 2px);width:calc('+(100/(lay[a.id]?lay[a.id].n:1))+'% - 4px);top:'+top+'px;height:'+height+'px;background:'+a.color+';border-radius:5px;padding:3px 6px;color:#fff;font-size:11px;font-weight:600;overflow:hidden;cursor:grab;user-select:none;z-index:1;border:1px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,0.2)"'        +' onclick="event.stopPropagation();editAppointment(\''+ a.id+'\')"'        +' title="'+startT+'-'+endT+' · '+esc(pat.name||'')+' — '+esc(a.title)+(a.doctor?' · '+esc(a.doctor):'')+'">'        +startT+'-'+endT+' '+esc(pat.name||a.title)        +'<div class="cal-resize-handle" data-id="'+a.id+'" style="position:absolute;bottom:0;left:0;right:0;height:6px;cursor:ns-resize;background:rgba(255,255,255,0.3);border-radius:0 0 5px 5px"></div>'        +'</div>';
     });
     html+='</div>';
   });
@@ -5634,6 +5636,34 @@ function renderWeekView(appts){
 
   document.getElementById('cal-grid').innerHTML=html;
   initDragDrop();
+}
+
+function calOverlapLayout(list){
+  // returnează {id:{col,n}} — n = numărul de coloane din grupul de suprapunere
+  var ev=list.map(function(a){
+    var st=new Date(a.start_at).getTime(),en=new Date(a.end_at).getTime();
+    if(!(en>st)) en=st+15*60000;
+    return {id:a.id,st:st,en:en};
+  }).sort(function(x,y){return x.st-y.st||x.en-y.en;});
+  var out={},cluster=[],clusterEnd=0;
+  function flush(){
+    var cols=[];
+    cluster.forEach(function(e){
+      var c=0;
+      while(cols[c]!==undefined&&cols[c]>e.st) c++;
+      cols[c]=e.en;e.col=c;
+    });
+    var n=Math.max(1,cols.length);
+    cluster.forEach(function(e){out[e.id]={col:e.col,n:n};});
+    cluster=[];
+  }
+  ev.forEach(function(e){
+    if(cluster.length&&e.st>=clusterEnd) flush();
+    cluster.push(e);
+    clusterEnd=cluster.length===1?e.en:Math.max(clusterEnd,e.en);
+  });
+  if(cluster.length) flush();
+  return out;
 }
 
 function calColumnClick(e, isoDate){
