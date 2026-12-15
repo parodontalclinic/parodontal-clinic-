@@ -3301,6 +3301,32 @@ function salShift(k){
   else{var di=document.getElementById('sal-day');var d2=new Date(di.value+'T00:00:00');d2.setDate(d2.getDate()+7*k);di.value=d2.getFullYear()+'-'+String(d2.getMonth()+1).padStart(2,'0')+'-'+String(d2.getDate()).padStart(2,'0');}
   renderSalaries();
 }
+function salReceipts(d,o){
+  function sk(dt){if(!dt)return 'unknown';var x=new Date(dt);var m=x.getMinutes()<30?0:30;return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()+' '+x.getHours()+':'+m;}
+  var g={};
+  (o.items||[]).forEach(function(it){
+    var k=(it.pid||'?')+'|'+sk(it.dt);
+    var r=g[k]||(g[k]={dt:it.dt,pat:it.pat,pid:it.pid,rows:[],total:0,sal:0});
+    r.rows.push(it);r.total+=it.v;r.sal+=it.v*salRateFor(d,it.cat)/100;
+    if(new Date(it.dt)<new Date(r.dt)) r.dt=it.dt;
+  });
+  return Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return new Date(a.dt)-new Date(b.dt);});
+}
+function salReceiptsHtml(d,o){
+  var list=salReceipts(d,o);
+  if(!list.length) return '<div style="font-size:12px;color:#94a3b8">Niciun bon în această perioadă.</div>';
+  var tot=0,ts=0;
+  var h='<table style="width:100%;border-collapse:collapse;font-size:12px;background:#f8fafc;border-radius:8px"><tr style="color:#64748b;text-align:left"><th style="padding:6px">Data</th><th>Pacient</th><th>Proceduri (domeniu)</th><th style="text-align:right">Total bon</th><th style="text-align:right;padding-right:6px">Salariu</th></tr>';
+  list.forEach(function(r){
+    tot+=r.total;ts+=r.sal;
+    h+='<tr style="border-top:1px solid #e2e8f0;vertical-align:top"><td style="padding:6px;white-space:nowrap">'+new Date(r.dt).toLocaleDateString('ro-RO')+'</td>'
+      +'<td>'+(r.pid?'<a href="#" style="color:#0c3560" onclick="openPatientFromReport(\''+r.pid+'\');return false">'+esc(r.pat)+'</a>':esc(r.pat))+'</td>'
+      +'<td>'+r.rows.map(function(x){return esc(x.name)+' <span style="color:#64748b">('+esc(x.cat)+', '+fmtLei(x.v)+')</span>';}).join('<br>')+'</td>'
+      +'<td style="text-align:right">'+fmtLei(r.total)+'</td><td style="text-align:right;padding-right:6px">'+fmtLei(r.sal)+'</td></tr>';
+  });
+  h+='<tr style="border-top:2px solid #cbd5e1;font-weight:700"><td style="padding:6px" colspan="3">Total ('+list.length+' bonuri)</td><td style="text-align:right">'+fmtLei(tot)+'</td><td style="text-align:right;padding-right:6px">'+fmtLei(ts)+'</td></tr></table>';
+  return h;
+}
 async function renderSalaries(){
   var body=document.getElementById('salaries-body');
   var mode=document.getElementById('sal-mode').value;
@@ -3333,8 +3359,9 @@ async function renderSalaries(){
     var pay=await sb.from('salary_payments').select('*').eq('period',period).order('paid_at');
     if(pay.error) throw pay.error;
     var items=await fetchAllRows(function(){return sb.from('stage_items').select('id,name,price,category,done_at,done_by,stage_id,receipt_deleted').eq('done',true).gte('done_at',from).lt('done_at',to);});
-    var stages=await fetchAllRows(function(){return sb.from('stages').select('id,discount');});
-    var disc={};stages.forEach(function(x){disc[x.id]=x.discount||0;});
+    var stages=await fetchAllRows(function(){return sb.from('stages').select('id,discount,patient_id');});
+    var disc={},stPat={};stages.forEach(function(x){disc[x.id]=x.discount||0;stPat[x.id]=x.patient_id;});
+    var patName={};state.patients.forEach(function(q){patName[q.id]=q.name;});
     var procCat={};state.procedures.forEach(function(p){procCat[p.name]=p.category;});
     var cats=[];state.procedures.forEach(function(p){if(p.category&&cats.indexOf(p.category)<0)cats.push(p.category);});
     var docs={};
@@ -3346,6 +3373,7 @@ async function renderSalaries(){
       var o=docs[d]||(docs[d]={cats:{},base:0,sal:0,n:0});
       var c=o.cats[cat]||(o.cats[cat]={base:0,n:0,sal:0});
       c.base+=v;c.n++;o.base+=v;o.n++;
+      (o.items||(o.items=[])).push({cat:cat,pct:0,dt:it.done_at,pat:patName[stPat[it.stage_id]]||'—',pid:stPat[it.stage_id],name:it.name,price:it.price||0,disc:disc[it.stage_id]||0,v:v});
     });
     Object.keys(docs).forEach(function(d){
       var o=docs[d];o.sal=0;
@@ -3362,7 +3390,7 @@ async function renderSalaries(){
         return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 16px;min-width:150px"><div style="font-size:11px;color:#64748b">'+x[0]+'</div><div style="font-size:18px;font-weight:700;color:'+x[2]+'">'+fmtLei(x[1])+'</div></div>';}).join('')+'</div>';
     if(!names.length) h+='<div style="padding:20px;text-align:center;color:#94a3b8;background:#fff;border-radius:10px">Nicio procedură efectuată în această lună.</div>';
     names.forEach(function(d){
-      var o=docs[d],pd=paid[d]||0,rest=Math.max(0,o.sal-pd),ed=encodeURIComponent(d);
+      var bi=(window._salBi=(window._salBi||0)+1);var o=docs[d],pd=paid[d]||0,rest=Math.max(0,o.sal-pd),ed=encodeURIComponent(d);
       h+='<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:12px">'
         +'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">'
         +'<div><b style="font-size:15px;color:#0c3560">'+esc(d)+'</b> <span style="font-size:11px;color:#64748b">· '+o.n+' proceduri · încasări calculate '+fmtLei(o.base)+'</span></div>'
@@ -3372,9 +3400,11 @@ async function renderSalaries(){
           return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px">'+esc(cat)+'</td><td>'+c.n+'</td><td>'+fmtLei(c.base)+'</td><td'+(c.pct?'':' style="color:#dc2626"')+'>'+c.pct+'%</td><td style="text-align:right">'+fmtLei(c.sal)+'</td></tr>';}).join('')
         +'</table>'
         +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+        +'<button class="btn" style="font-size:12px" onclick="var e=document.getElementById(\'rc'+bi+'\');e.style.display=e.style.display===\'none\'?\'\':\'none\'">🧾 Bonuri ('+salReceipts(d,o).length+')</button>'
         +(rest>0.5?'<button class="btn" style="font-size:12px;background:#16a34a;color:#fff" onclick="paySalary(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">✓ Achitat integral ('+fmtLei(rest)+')</button>'
           +'<button class="btn" style="font-size:12px" onclick="paySalaryPartial(\''+ed+'\',\''+period+'\','+rest.toFixed(2)+')">Achitat parțial</button>':(o.sal>0.5?'<span style="font-size:12px;color:#16a34a">✓ Achitat integral</span>':'<span style="font-size:12px;color:#94a3b8">Setează procentele pe domenii (jos) pentru a calcula salariul</span>'))
         +'</div>'
+        +'<div id="rc'+bi+'" style="display:none;margin-top:10px">'+salReceiptsHtml(d,o)+'</div>'
         +((pay.data||[]).filter(function(x){return x.doctor===d;}).length?'<div style="margin-top:8px;font-size:11px;color:#64748b">Plăți: '+(pay.data||[]).filter(function(x){return x.doctor===d;}).map(function(x){
           return fmtLei(Number(x.amount))+' ('+new Date(x.paid_at).toLocaleDateString('ro-RO')+') <a href="#" style="color:#dc2626" onclick="deleteSalaryPayment('+x.id+');return false" title="Anulează plata">✕</a>';}).join(' · ')+'</div>':'')
         +'</div>';
