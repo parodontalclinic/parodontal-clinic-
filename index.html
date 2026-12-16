@@ -1838,12 +1838,12 @@ function startRealtimeSync(){
 // ---- DATA ----
 async function loadAll(){
   try{
-    var[{data:patients,error:e1},{data:procedures,error:e2}]=await Promise.all([
-      sb.from('patients').select('*').order('name',{ascending:true}),
+    var[patients,{data:procedures,error:e2}]=await Promise.all([
+      fetchAllRows(function(){return sb.from('patients').select('*');},true),
       sb.from('procedures').select('*').order('category').order('name')
     ]);
-    if(e1)throw e1;
     if(e2)throw e2;
+    patients.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ro');});
     state.patients=patients||[];
     state.procedures=procedures||[];
     await loadPatientDebts();
@@ -3596,11 +3596,15 @@ async function deleteVisitNote(nid){
 
 // ---- DASHBOARD ----
 // Fetch all rows (Supabase caps responses at 1000) by paging with a stable order
-async function fetchAllRows(make){
+async function fetchAllRows(make,strict){
   var out=[],from=0,step=1000;
   while(true){
     var res=await make().order('id').range(from,from+step-1);
-    if(res.error){console.error(res.error);break;}
+    if(res.error){
+      console.error(res.error);
+      if(strict) throw res.error; // la pacienți nu afișăm o listă incompletă fără să anunțăm
+      break;
+    }
     var rows=res.data||[];
     out=out.concat(rows);
     if(rows.length<step) break;
@@ -4942,7 +4946,8 @@ async function onItemDrop(e,toStageId){
 var state_medcards=[];
 
 async function loadMedCards(){
-  var{data,error}=await sb.from('medical_cards').select('*').order('last_name').order('first_name');
+  var data=await fetchAllRows(function(){return sb.from('medical_cards').select('*');});
+  data.sort(function(a,b){return ((a.last_name||'')+' '+(a.first_name||'')).localeCompare((b.last_name||'')+' '+(b.first_name||''),'ro');});
   state_medcards=data||[];
   renderMedCards();
 }
