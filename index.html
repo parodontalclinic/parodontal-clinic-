@@ -226,6 +226,9 @@ tr:last-child td{border-bottom:none}
     <button class="sidebar-btn" id="sbtn-salaries" onclick="switchTab('salaries')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6v2m0 8v2"/></svg>Salarii
     </button>
+    <button class="sidebar-btn" id="sbtn-stats" onclick="switchTab('stats')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3"/></svg>Statistici
+    </button>
 
 
 
@@ -283,6 +286,7 @@ tr:last-child td{border-bottom:none}
       <button class="tab-btn" id="tab-btn-debts" onclick="switchTab('debts')">🔒 💳 Datorii</button>
       <button class="tab-btn" id="tab-btn-reports" onclick="switchTab('reports')">🔒 📈 Raport &amp; date</button>
       <button class="tab-btn" id="tab-btn-salaries" onclick="switchTab('salaries')">🔒 💰 Salarii</button>
+      <button class="tab-btn" id="tab-btn-stats" onclick="switchTab('stats')">🔒 📊 Statistici</button>
       <button class="tab-btn" id="tab-btn-reminders" onclick="switchTab('reminders')" style="position:relative">
         🔔 Notificări
         <span id="reminder-badge-top" class="hidden" style="position:absolute;top:4px;right:6px;background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:999px;padding:1px 5px"></span>
@@ -880,6 +884,19 @@ tr:last-child td{border-bottom:none}
       <div id="reports-body"><div class="loading">Se încarcă...</div></div>
     </div>
     <!-- END RAPOARTE TAB -->
+
+    <!-- STATISTICI TAB -->
+    <div id="tab-stats" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📊 Statistici — planuri acceptate</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="stats-year" onchange="renderStats(false)" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:auto"></select>
+          <button class="btn" onclick="renderStats(true)" style="font-size:12px">🔄 Actualizează</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:14px">Un pacient are plan acceptat din ziua în care s-a bifat prima procedură efectuată dintr-un plan de tratament, în afară de categoria „Diagnostic". Se atribuie medicului curant din fișa pacientului și sursei pacientului.</div>
+      <div id="stats-body"><div class="loading">Se încarcă...</div></div>
+    </div>
 
     <!-- SALARII TAB -->
     <div id="tab-salaries" class="tab-content">
@@ -3253,6 +3270,7 @@ function switchTabInner(tab){
   if(tab==='debts') loadDebtReport();
   if(tab==='reports') renderReports();
   if(tab==='salaries') renderSalaries();
+  if(tab==='stats') renderStats(true);
   if(tab==='recommendations') renderRecommendations();
 
   if(tab==='calendar'){
@@ -3266,7 +3284,7 @@ function switchTabInner(tab){
 
 
 // ---- BLOC ADMINISTRATIV (nivel suplimentar de securitate) ----
-var ADMIN_TABS=['debts','reports','salaries'];
+var ADMIN_TABS=['debts','reports','salaries','stats'];
 var ADMIN_IDLE_MS=10*60*1000;       // se blochează după 10 minute de inactivitate
 var adminUnlocked=false, adminLastActivity=0, adminPendingTab=null;
 var adminFails=0, adminLockedUntil=0;
@@ -3375,6 +3393,123 @@ function salReceiptsHtml(d,o){
   h+='<tr style="border-top:2px solid #cbd5e1;font-weight:700"><td style="padding:6px" colspan="3">Total ('+list.length+' bonuri)</td><td style="text-align:right">'+fmtLei(tot)+'</td><td style="text-align:right;padding-right:6px">'+fmtLei(ts)+'</td></tr></table>';
   return h;
 }
+
+// ---- STATISTICI: planuri acceptate ----
+var statsCache=null;
+var STATS_SOURCES=['Facebook','Instagram','TikTok','Recomandare'];
+async function renderStats(force){
+  var body=document.getElementById('stats-body');
+  var ys=document.getElementById('stats-year');
+  var ny=new Date().getFullYear();
+  if(!ys.options.length){
+    for(var y0=ny;y0>=ny-4;y0--){var o=document.createElement('option');o.value=y0;o.textContent=y0;ys.appendChild(o);}
+  }
+  var Y=+ys.value;
+  try{
+    if(force||!statsCache||statsCache.year!==Y){
+      body.innerHTML='<div class="loading">Se calculează...</div>';
+      var rr=await sb.rpc('stats_overview',{p_year:Y});
+      if(rr.error){
+        var em=String(rr.error.message||'');
+        if(/stats_overview|function|schema cache|does not exist|source/i.test(em)) throw new Error('Lipsește funcția de statistici din baza de date. Rulează „statistici_server.sql" în Supabase → SQL Editor.');
+        throw rr.error;
+      }
+      statsCache={year:Y,data:rr.data||{}};
+    }
+    var D=statsCache.data;
+    var MN=['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
+    var docSet={};
+    var list=(D.accepted||[]).map(function(x){return {pid:x.pid,name:x.name,m:x.m,t:new Date(x.t).getTime(),doc:x.doc,src:x.src};});
+    list.forEach(function(x){docSet[x.doc]=1;});
+    var money=(D.money||[]).map(function(x){return {m:x.m,doc:x.doc,src:x.src,done:+x.done||0,paid:+x.paid||0,debt:+x.debt||0};});
+    money.forEach(function(x){docSet[x.doc]=1;});
+    function sum(f,key){return money.filter(f).reduce(function(a,x){return a+x[key];},0);}
+    var plansYear={length:+D.plans||0};
+    var docs=Object.keys(docSet).sort(function(a,b){if(a==='Nespecificat')return 1;if(b==='Nespecificat')return -1;return a.localeCompare(b,'ro');});
+    var srcs=STATS_SOURCES.concat(['Nespecificată']);
+    function cnt(f){return list.filter(f).length;}
+    var th='padding:7px 10px;text-align:center;font-size:12px;color:#475569;background:#f1f5f9;white-space:nowrap';
+    var td='padding:7px 10px;text-align:center;font-size:13px;border-top:1px solid #f1f5f9';
+    var tdL='padding:7px 10px;text-align:left;font-size:13px;border-top:1px solid #f1f5f9;font-weight:600;color:#0c3560';
+    function table(title,cols,rowsDef,note,money){
+      var F=money?function(v){return fmt(v);}:function(v){return v;};
+      var h='<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;overflow-x:auto">'
+        +'<div style="font-weight:700;color:#0c3560;margin-bottom:8px">'+title+'</div>'
+        +(note?'<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">'+note+'</div>':'')
+        +'<table style="width:100%;border-collapse:collapse"><thead><tr><th style="'+th+';text-align:left"></th>'
+        +cols.map(function(c){return '<th style="'+th+'">'+esc(c)+'</th>';}).join('')+'<th style="'+th+'">Total</th></tr></thead><tbody>';
+      rowsDef.forEach(function(r){
+        var tot=r.vals.reduce(function(a,b){return a+b;},0);
+        var bold=r.total?'font-weight:700;background:#f8fafc;':'';
+        h+='<tr><td style="'+tdL+';'+bold+'">'+esc(r.label)+'</td>'
+          +r.vals.map(function(v){return '<td style="'+td+';'+bold+(v?'':'color:#cbd5e1')+'">'+(v?F(v):'·')+'</td>';}).join('')
+          +'<td style="'+td+';font-weight:700;'+bold+'">'+F(tot)+'</td></tr>';
+      });
+      return h+'</tbody></table></div>';
+    }
+    var now=new Date();
+    var rowsDoc=[],rowsSrc=[];
+    for(var m=0;m<12;m++){
+      if(Y===now.getFullYear()&&m>now.getMonth()) break;
+      rowsDoc.push({label:MN[m],vals:docs.map(function(d){return cnt(function(x){return x.m===m&&x.doc===d;});})});
+      rowsSrc.push({label:MN[m],vals:srcs.map(function(sr){return cnt(function(x){return x.m===m&&x.src===sr;});})});
+    }
+    rowsDoc.push({label:'Total '+Y,total:true,vals:docs.map(function(d){return cnt(function(x){return x.doc===d;});})});
+    rowsSrc.push({label:'Total '+Y,total:true,vals:srcs.map(function(sr){return cnt(function(x){return x.src===sr;});})});
+    var rowsSD=srcs.map(function(sr){return {label:sr,vals:docs.map(function(d){return cnt(function(x){return x.src===sr&&x.doc===d;});})};});
+    var noSrc=cnt(function(x){return x.src==='Nespecificată';});
+    var cards='<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">'
+      +[['Pacienți cu plan acceptat în '+Y,list.length],['Planuri acceptate în '+Y,plansYear.length],['Luna curentă',Y===now.getFullYear()?cnt(function(x){return x.m===now.getMonth();}):'—']].map(function(c){
+        return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;min-width:170px"><div style="font-size:11px;color:#64748b">'+c[0]+'</div><div style="font-size:26px;font-weight:800;color:#0c3560">'+c[1]+'</div></div>';}).join('')
+      +'</div>';
+    var html=cards;
+    if(!list.length){
+      html+='<div class="empty">Niciun plan acceptat în '+Y+'.</div>';
+    } else {
+      html+=table('Pacienți cu plan acceptat — pe luni și medici',docs,rowsDoc,'Un pacient se numără o singură dată, în luna primei proceduri efectuate (fără Diagnostic).');
+      html+=table('Pacienți cu plan acceptat — pe luni și surse',srcs,rowsSrc,noSrc?(noSrc+' pacienți nu au sursa completată (se completează în lista de pacienți).'):'');
+      html+=table('Surse × medici — '+Y,docs,rowsSD);
+      // rezumat pe surse
+      var th2='padding:7px 10px;text-align:right;font-size:12px;color:#475569;background:#f1f5f9;white-space:nowrap';
+      var td2='padding:7px 10px;text-align:right;font-size:13px;border-top:1px solid #f1f5f9';
+      var sumRows=srcs.map(function(sr){
+        var n=cnt(function(x){return x.src===sr;});
+        var dn=sum(function(x){return x.src===sr;},'done'),pd=sum(function(x){return x.src===sr;},'paid'),db=sum(function(x){return x.src===sr;},'debt');
+        return {sr:sr,n:n,dn:dn,pd:pd,db:db};
+      });
+      var T={n:0,dn:0,pd:0,db:0};sumRows.forEach(function(r){T.n+=r.n;T.dn+=r.dn;T.pd+=r.pd;T.db+=r.db;});
+      html+='<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;overflow-x:auto"><div style="font-weight:700;color:#0c3560;margin-bottom:4px">💰 Încasări pe surse — '+Y+'</div>'
+        +'<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Include toți pacienții sursei (nu doar cei acceptați în '+Y+'). Încasarea e atribuită datei efectuării procedurilor, deoarece data plății nu se păstrează.</div>'
+        +'<table style="width:100%;border-collapse:collapse"><thead><tr><th style="'+th2+';text-align:left">Sursă</th><th style="'+th2+'">Pacienți acceptați</th><th style="'+th2+'">Valoare efectuată</th><th style="'+th2+'">Încasat</th><th style="'+th2+'">Datorie</th><th style="'+th2+'">Încasat / pacient acceptat</th></tr></thead><tbody>'
+        +sumRows.concat([{sr:'Total',n:T.n,dn:T.dn,pd:T.pd,db:T.db,tot:true}]).map(function(r){
+          var b=r.tot?'font-weight:700;background:#f8fafc;':'';
+          return '<tr><td style="'+td2+';text-align:left;font-weight:600;color:#0c3560;'+b+'">'+esc(r.sr)+'</td><td style="'+td2+';'+b+'">'+r.n+'</td><td style="'+td2+';'+b+'">'+fmt(r.dn)+'</td><td style="'+td2+';font-weight:700;color:#15803d;'+b+'">'+fmt(r.pd)+'</td><td style="'+td2+';color:'+(r.db?'#dc2626':'#94a3b8')+';'+b+'">'+fmt(r.db)+'</td><td style="'+td2+';'+b+'">'+(r.n?fmt(Math.round(r.pd/r.n)):'—')+'</td></tr>';
+        }).join('')+'</tbody></table></div>';
+      var rowsMoneySrc=[],rowsMoneySD=srcs.map(function(sr){return {label:sr,vals:docs.map(function(d){return sum(function(x){return x.src===sr&&x.doc===d;},'paid');})};});
+      for(var mm=0;mm<12;mm++){
+        if(Y===now.getFullYear()&&mm>now.getMonth()) break;
+        rowsMoneySrc.push({label:MN[mm],vals:srcs.map(function(sr){return sum(function(x){return x.m===mm&&x.src===sr;},'paid');})});
+      }
+      rowsMoneySrc.push({label:'Total '+Y,total:true,vals:srcs.map(function(sr){return sum(function(x){return x.src===sr;},'paid');})});
+      html+=table('💰 Încasat pe luni și surse',srcs,rowsMoneySrc,'',true);
+      html+=table('💰 Încasat pe surse × medici — '+Y,docs,rowsMoneySD,'Medicul = medicul curant din fișa pacientului.',true);
+      html+='<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px"><div style="font-weight:700;color:#0c3560;margin-bottom:8px">Pacienții pe luni (pentru verificare)</div>';
+      for(var m2=11;m2>=0;m2--){
+        var L=list.filter(function(x){return x.m===m2;}).sort(function(a,b){return a.t-b.t;});
+        if(!L.length) continue;
+        html+='<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:#334155">'+MN[m2]+' — '+L.length+'</summary><div style="padding:6px 0 6px 16px;font-size:12px;color:#475569">'
+          +L.map(function(x){return '<div style="padding:2px 0"><a href="#" onclick="openPatientFromReport(\''+x.pid+'\');return false" style="color:#0c3560;font-weight:600">'+esc(x.name)+'</a> · '+new Date(x.t).toLocaleDateString('ro-RO')+' · '+esc(x.doc)+' · '+esc(x.src)+'</div>';}).join('')
+          +'</div></details>';
+      }
+      html+='</div>';
+    }
+    body.innerHTML=html;
+  }catch(e){
+    console.error(e);
+    body.innerHTML='<div class="empty" style="color:#dc2626">Eroare: '+esc(e.message||String(e))+'</div>';
+  }
+}
+
 async function renderSalaries(){
   var body=document.getElementById('salaries-body');
   var mode=document.getElementById('sal-mode').value;
