@@ -3426,7 +3426,7 @@ async function renderStats(force){
     function sum(f,key){return money.filter(f).reduce(function(a,x){return a+x[key];},0);}
     var plansYear={length:+D.plans||0};
     var docs=Object.keys(docSet).sort(function(a,b){if(a==='Nespecificat')return 1;if(b==='Nespecificat')return -1;return a.localeCompare(b,'ro');});
-    var srcs=STATS_SOURCES.concat(['Nespecificată']);
+    var srcs=STATS_SOURCES.slice(); // Nespecificată nu se afișează în tabele
     function cnt(f){return list.filter(f).length;}
     var th='padding:7px 10px;text-align:center;font-size:12px;color:#475569;background:#f1f5f9;white-space:nowrap';
     var td='padding:7px 10px;text-align:center;font-size:13px;border-top:1px solid #f1f5f9';
@@ -3467,7 +3467,7 @@ async function renderStats(force){
       html+='<div class="empty">Niciun plan acceptat în '+Y+'.</div>';
     } else {
       html+=table('Pacienți cu plan acceptat — pe luni și medici',docs,rowsDoc,'Un pacient se numără o singură dată, în luna primei proceduri efectuate (fără Diagnostic).');
-      html+=table('Pacienți cu plan acceptat — pe luni și surse',srcs,rowsSrc,noSrc?(noSrc+' pacienți nu au sursa completată (se completează în lista de pacienți).'):'');
+      html+=table('Pacienți cu plan acceptat — pe luni și surse',srcs,rowsSrc,noSrc?('Nu sunt incluși '+noSrc+' pacienți fără sursă completată (se alege în lista de pacienți).'):'');
       html+=table('Surse × medici — '+Y,docs,rowsSD);
       // rezumat pe surse
       var th2='padding:7px 10px;text-align:right;font-size:12px;color:#475569;background:#f1f5f9;white-space:nowrap';
