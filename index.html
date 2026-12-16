@@ -320,6 +320,14 @@ tr:last-child td{border-bottom:none}
             <option value="Italiană">🇮🇹 Italiană</option>
             <option value="Altă limbă">🌐 Altă limbă</option>
           </select>
+          <label>Sursa pacientului</label>
+          <select id="p-source">
+            <option value="">— Selectează —</option>
+            <option value="Facebook">📘 Facebook</option>
+            <option value="Instagram">📸 Instagram</option>
+            <option value="TikTok">🎵 TikTok</option>
+            <option value="Recomandare">🤝 Recomandare</option>
+          </select>
           <label>Observații</label><textarea id="p-notes" placeholder="Note suplimentare..."></textarea>
           <button class="btn btn-primary btn-full" onclick="addPatient()">+ Salvează pacient</button>
         </div>
@@ -2009,6 +2017,16 @@ function renderPatients(){
       +'</select>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:4px;margin-top:4px" onclick="event.stopPropagation()">'
+      +'<span style="font-size:11px;color:#94a3b8;white-space:nowrap">📣</span>'
+      +'<select id="src-'+p.id+'" onchange="savePatientSource(\''+p.id+'\')" '
+      +'style="flex:1;font-size:12px;color:#64748b;border:1px solid transparent;border-radius:6px;padding:3px 6px;background:transparent;outline:none;cursor:pointer" '
+      +'onfocus="this.style.borderColor=\'#0c3560\';this.style.background=\'#fff\'" '
+      +'onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'">'
+      +'<option value="">— Sursă —</option>'
+      +['Facebook','Instagram','TikTok','Recomandare'].map(function(o){var ic={Facebook:'📘',Instagram:'📸',TikTok:'🎵',Recomandare:'🤝'}[o];return '<option value="'+o+'"'+(p.source===o?' selected':'')+'>'+ic+' '+o+'</option>';}).join('')
+      +'</select>'
+      +'</div>'
+      +'<div style="display:flex;align-items:center;gap:4px;margin-top:4px" onclick="event.stopPropagation()">'
       +'<span style="font-size:11px;color:#94a3b8;white-space:nowrap">📋</span>'
       +'<input id="cardnum-'+p.id+'" type="text" value="'+esc(p.card_number||'')+'" placeholder="Nr. cartelă..." '
       +'onkeydown="if(event.key===\'Enter\')savePatientCardNumber(\''+p.id+'\')" '
@@ -2047,6 +2065,21 @@ async function savePatientCardNumber(patId){
   showNotif('✓ Nr. cartelă salvat!');
 }
 
+async function savePatientSource(patId){
+  var sel=document.getElementById('src-'+patId);
+  if(!sel) return;
+  var v=sel.value||null;
+  var pat=state.patients.find(function(p){return p.id===patId;});
+  if(!pat||(pat.source||null)===v) return;
+  var{error}=await sb.from('patients').update({source:v}).eq('id',patId);
+  if(error){
+    var m=String(error.message||'');
+    showNotif(/source/i.test(m)?'Rulează mai întâi SQL-ul „sursa_pacient.sql" în Supabase.':'Eroare: '+m,false);
+    sel.value=pat.source||'';return;
+  }
+  pat.source=v;
+  showNotif('✓ Sursă salvată!');
+}
 async function savePatientLang(patId){
   var sel=document.getElementById('lang-'+patId);
   if(!sel) return;
@@ -2231,11 +2264,19 @@ async function addPatient(){
     birthdate=bdyy.trim()+'-'+bdmm.trim().padStart(2,'0')+'-'+bddd.trim().padStart(2,'0');
   }
   var obj={name,phone:document.getElementById('p-phone').value,notes:document.getElementById('p-notes').value,birthdate:birthdate,language:(document.getElementById('p-lang')||{}).value||null,card_number:(document.getElementById('p-cardnumber')||{}).value||null};
+  var srcVal=(document.getElementById('p-source')||{}).value||null;
+  if(srcVal) obj.source=srcVal;
   var{data,error}=await sb.from('patients').insert([obj]).select().single();
+  if(error&&obj.source&&/source/i.test(String(error.message||''))){
+    delete obj.source;
+    var r2=await sb.from('patients').insert([obj]).select().single();
+    data=r2.data;error=r2.error;
+    if(!error) showNotif('Pacient salvat, dar fără sursă: rulează „sursa_pacient.sql" în Supabase.',false);
+  }
   if(error){showNotif('Eroare: '+error.message,false);return;}
   state.patients.push(data);
   state.patients.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ro');});
-  ['p-lastname','p-firstname','p-phone','p-bday-dd','p-bday-mm','p-bday-yy','p-cardnumber','p-notes'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});var pl=document.getElementById('p-lang');if(pl)pl.value='';
+  ['p-lastname','p-firstname','p-phone','p-bday-dd','p-bday-mm','p-bday-yy','p-cardnumber','p-notes'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});var pl=document.getElementById('p-lang');if(pl)pl.value='';var ps=document.getElementById('p-source');if(ps)ps.value='';
   state.selectedPatientId=data.id;state.stages=[];state.stageItems={};state.activeStageId=null;
   populatePatientSelect();renderPdfPatientSelect();renderPatients();renderTreatment();updateStats();
   showNotif('✓ Pacient salvat!');
@@ -5424,7 +5465,7 @@ async function syncFromGoogle(quiet){
         var sup=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.supabaseId;
         if(sup) return; // creat din aplicație, există deja local
         var startAt=ev.start.dateTime||(ev.start.date+'T09:00:00');
-        var endAt=ev.end?(ev.end.dateTime||(ev.end.date+'T10:00:00')):new Date(new Date(startAt).getTime()+3600000).toISOString();
+        var endAt=(ev.start.dateTime&&ev.end&&ev.end.dateTime)?ev.end.dateTime:new Date(new Date(startAt).getTime()+3600000).toISOString();
         var doc=calDoctor||gcalDetectDoctor((ev.summary||'')+' '+(ev.description||''));
         var evColor=(ev.colorId&&GC_EVENT_COLORS[ev.colorId])?GC_EVENT_COLORS[ev.colorId]:gcSeedColor(cal.summaryOverride||cal.summary,cal.backgroundColor);
         rows.push({gid:ev.id,title:ev.summary||'(fără titlu)',start_at:startAt,end_at:endAt,notes:ev.description||'',doctor:doc,color:evColor,calId:cal.id,calName:cal.summaryOverride||cal.summary||cal.id});
@@ -5484,6 +5525,7 @@ async function syncFromGoogle(quiet){
     if(lb&&gcal_accessToken) lb.textContent='Google Calendar: Activ · '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
   }
 }
+
 // ---- SINCRONIZARE AUTOMATĂ Google Calendar (cât timp softul e deschis) ----
 function gcalAutoTick(){
   try{
