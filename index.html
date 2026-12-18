@@ -5256,9 +5256,15 @@ async function moveToTrash(type, data, label){
 
 async function renderTrash(){
   var filter=document.getElementById('trash-filter')?document.getElementById('trash-filter').value:'';
-  var q=sb.from('trash').select('*').order('deleted_at',{ascending:false});
-  if(filter) q=q.eq('type',filter);
-  var{data,error}=await q;
+  // pe pagini: Supabase da maximum 1000 de randuri pe cerere
+  var data,error=null;
+  try{
+    data=await fetchAllRows(function(){
+      var q=sb.from('trash').select('*').order('deleted_at',{ascending:false});
+      if(filter) q=q.eq('type',filter);
+      return q;
+    },true);
+  }catch(e){error=e;data=[];}
   var el=document.getElementById('trash-list');
   if(!el) return;
   if(error||!data||!data.length){
@@ -5778,9 +5784,12 @@ async function loadCalendar(){
     from=new Date(cal_date.getFullYear(),cal_date.getMonth(),1);
     to=new Date(cal_date.getFullYear(),cal_date.getMonth()+1,0,23,59,59);
   }
-  var{data}=await sb.from('appointments').select('*,patients(name,phone)')
-    .gte('start_at',from.toISOString()).lte('start_at',to.toISOString())
-    .order('start_at');
+  // pe pagini: Supabase da maximum 1000 de randuri pe cerere
+  var data=await fetchAllRows(function(){
+    return sb.from('appointments').select('*,patients(name,phone)')
+      .gte('start_at',from.toISOString()).lte('start_at',to.toISOString())
+      .order('start_at');
+  });
   cal_appointments=data||[];
   renderCalendar();
 }
