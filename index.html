@@ -226,6 +226,9 @@ tr:last-child td{border-bottom:none}
     <button class="sidebar-btn" id="sbtn-salaries" onclick="switchTab('salaries')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6v2m0 8v2"/></svg>Salarii
     </button>
+    <button class="sidebar-btn" id="sbtn-history" onclick="switchTab('history')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Istoric
+    </button>
     <button class="sidebar-btn" id="sbtn-stats" onclick="switchTab('stats')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3"/></svg>Statistici
     </button>
@@ -287,6 +290,7 @@ tr:last-child td{border-bottom:none}
       <button class="tab-btn" id="tab-btn-reports" onclick="switchTab('reports')">🔒 📈 Raport &amp; date</button>
       <button class="tab-btn" id="tab-btn-salaries" onclick="switchTab('salaries')">🔒 💰 Salarii</button>
       <button class="tab-btn" id="tab-btn-stats" onclick="switchTab('stats')">🔒 📊 Statistici</button>
+      <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">🔒 🕘 Istoric</button>
       <button class="tab-btn" id="tab-btn-reminders" onclick="switchTab('reminders')" style="position:relative">
         🔔 Notificări
         <span id="reminder-badge-top" class="hidden" style="position:absolute;top:4px;right:6px;background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:999px;padding:1px 5px"></span>
@@ -916,6 +920,26 @@ tr:last-child td{border-bottom:none}
       <div id="salaries-body"><div class="loading">Se încarcă...</div></div>
     </div>
     <!-- END SALARII TAB -->
+
+    <!-- ISTORIC TAB -->
+    <div id="tab-history" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h2 style="font-size:18px;font-weight:700;color:#0c3560;margin-bottom:4px">🕘 Istoric modificări</h2>
+          <p style="font-size:13px;color:#64748b">Cine a adăugat, modificat sau șters ceva și când. Se notează automat începând cu 18.12.2026.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="hist-period" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="1">Ultimele 24 de ore</option><option value="7" selected>Ultimele 7 zile</option><option value="30">Ultimele 30 de zile</option><option value="90">Ultimele 90 de zile</option><option value="all">Tot istoricul</option></select>
+          <select id="hist-table" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toate tipurile</option><option value="patients">Pacienți</option><option value="stage_items">Proceduri din plan</option><option value="stages">Etape</option><option value="payment_receipts">Bonuri</option><option value="appointments">Programări</option><option value="reminders">Notificări</option><option value="procedures">Catalog proceduri</option><option value="medical_cards">Cartele medicale</option><option value="patient_documents">Documente</option><option value="salary_rates">Procente salarii</option><option value="salary_payments">Plăți salarii</option><option value="variants">Variante de plan</option><option value="reminder_types">Tipuri de notificări</option><option value="doctor_settings">Setări medici</option><option value="admin_users">Administratori</option><option value="trash">Coș – ștergeri definitive</option></select>
+          <select id="hist-action" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toate acțiunile</option><option value="INSERT">Adăugări</option><option value="UPDATE">Modificări</option><option value="DELETE">Ștergeri</option></select>
+          <select id="hist-user" onchange="drawHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toți utilizatorii</option></select>
+          <input id="hist-search" type="search" placeholder="Caută (pacient, procedură...)" oninput="drawHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;min-width:200px">
+          <button class="btn" onclick="renderHistory()" style="font-size:12px">🔄 Actualizează</button>
+        </div>
+      </div>
+      <div id="history-body"><div class="loading">Se încarcă...</div></div>
+    </div>
+    <!-- END ISTORIC TAB -->
 
     <!-- TRASH TAB -->
     <div id="tab-trash" class="tab-content">
@@ -3271,6 +3295,7 @@ function switchTabInner(tab){
   if(tab==='reports') renderReports();
   if(tab==='salaries') renderSalaries();
   if(tab==='stats') renderStats(true);
+  if(tab==='history') renderHistory();
   if(tab==='recommendations') renderRecommendations();
 
   if(tab==='calendar'){
@@ -3283,8 +3308,130 @@ function switchTabInner(tab){
 }
 
 
+// ---- ISTORIC MODIFICARI (citeste tabelul audit_log, completat automat de baza de date) ----
+var HIST_PAGE=200, histRows=[], histHasMore=false, histStages={};
+var HIST_TABLES={patients:'Pacient',stages:'Etapă',stage_items:'Procedură din plan',variants:'Variantă de plan',procedures:'Catalog proceduri',payment_receipts:'Bon',appointments:'Programare',reminders:'Notificare',reminder_types:'Tip de notificare',medical_cards:'Cartelă medicală',patient_documents:'Document',salary_rates:'Procent salariu',salary_payments:'Plată salariu',doctor_settings:'Setări medic',admin_users:'Administrator',trash:'Coș – ștergere definitivă'};
+var HIST_FIELDS={name:'Nume',title:'Titlu',phone:'Telefon',diagnosis:'Diagnostic',notes:'Note',note:'Notă',doctor:'Medic',birthdate:'Data nașterii',language:'Limba',card_number:'Nr. cartelă',source:'Sursa',price:'Preț',category:'Categorie',explanation:'Explicație',done:'Efectuat',done_at:'Efectuat la',done_by:'Efectuat de',payment_status:'Status plată',paid_amount:'Achitat',receipt_deleted:'Bon anulat',variant:'Variantă',discount:'Reducere',position:'Poziție',months_after:'Luni după',duration_days:'Durata (zile)',start_at:'Început',end_at:'Sfârșit',color:'Culoare',type:'Tip',remind_at:'Data notificării',status:'Status',total:'Total',items:'Proceduri',amount:'Sumă',period:'Perioada',paid_at:'Plătit la',percent:'Procent',first_name:'Prenume',last_name:'Nume',file_type:'Tip fișier',file_size:'Mărime',label:'Denumire',deleted_at:'Șters la',deleted_by:'Șters de',plan_created_at:'Plan creat la',patient_type:'Tip pacient',arch:'Arcadă',email:'Email'};
+var HIST_SKIP=['id','user_id','created_at','patient_id','stage_id','variant_id','gcal_event_id','gcal_calendar_id','gcal_calendar_name','file_url'];
+
+function histField(r,k){
+  if(r.new_data&&r.new_data[k]!==undefined) return r.new_data[k];
+  if(r.context&&r.context[k]!==undefined) return r.context[k];
+  if(r.old_data&&r.old_data[k]!==undefined) return r.old_data[k];
+  return undefined;
+}
+function histVal(v){
+  if(v===null||v===undefined||v==='') return '—';
+  if(v===true) return 'da';
+  if(v===false) return 'nu';
+  if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)){
+    var d=new Date(v);if(!isNaN(d)) return d.toLocaleString('ro-RO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  }
+  if(typeof v==='object') v=JSON.stringify(v);
+  v=String(v);
+  return v.length>120?v.slice(0,117)+'…':v;
+}
+function histPatientName(r){
+  var pid=r.table_name==='patients'?r.row_id:histField(r,'patient_id');
+  if(!pid){var sid=histField(r,'stage_id');if(sid&&histStages[sid]) pid=histStages[sid].patient_id;}
+  if(r.table_name==='patients'){var nm=histField(r,'name');if(nm) return nm;}
+  if(!pid) return '';
+  var p=(state.patients||[]).find(function(x){return x.id===pid;});
+  return p?p.name:'(pacient șters)';
+}
+function histTitle(r){
+  if(r.table_name==='medical_cards') return [histField(r,'last_name'),histField(r,'first_name')].filter(Boolean).join(' ');
+  if(r.table_name==='salary_rates') return (histField(r,'doctor')||'')+' · '+(histField(r,'category')||'');
+  var t=histField(r,'name')||histField(r,'title')||histField(r,'label')||histField(r,'email')||'';
+  if(r.table_name==='patients') return '';
+  return t;
+}
+function histSince(){
+  var v=document.getElementById('hist-period').value;
+  if(v==='all') return null;
+  var d=new Date();d.setDate(d.getDate()-Number(v));return d.toISOString();
+}
+async function renderHistory(more){
+  var body=document.getElementById('history-body');
+  if(!more){histRows=[];body.innerHTML='<div class="loading">Se încarcă...</div>';}
+  try{
+    var q=sb.from('audit_log').select('*').order('at',{ascending:false}).order('id',{ascending:false});
+    var since=histSince();if(since) q=q.gte('at',since);
+    var t=document.getElementById('hist-table').value;if(t) q=q.eq('table_name',t);
+    var a=document.getElementById('hist-action').value;if(a) q=q.eq('action',a);
+    var res=await q.range(histRows.length,histRows.length+HIST_PAGE-1);
+    if(res.error){
+      if(/audit_log/.test(res.error.message||'')) throw new Error('Tabelul audit_log lipsește. Rulează 1-instalare-istoric.sql în Supabase.');
+      throw res.error;
+    }
+    var rows=res.data||[];
+    // pentru procedurile din plan: etapa -> pacient
+    var need=[];
+    rows.forEach(function(r){var s=histField(r,'stage_id');if(s&&!(s in histStages)&&need.indexOf(s)<0) need.push(s);});
+    for(var i=0;i<need.length;i+=100){
+      var part=need.slice(i,i+100);
+      var st=await sb.from('stages').select('id,patient_id,name').in('id',part);
+      part.forEach(function(id){histStages[id]=null;});
+      (st.data||[]).forEach(function(x){histStages[x.id]=x;});
+    }
+    histRows=histRows.concat(rows);
+    histHasMore=rows.length===HIST_PAGE;
+    drawHistory();
+  }catch(e){
+    console.error('renderHistory error:',e);
+    body.innerHTML='<div style="color:#dc2626;padding:20px;font-size:14px">Eroare la încărcarea istoricului: '+esc(e.message||e)+'</div>';
+  }
+}
+function drawHistory(){
+  var body=document.getElementById('history-body');
+  var userSel=document.getElementById('hist-user'),user=userSel.value;
+  var users=[];histRows.forEach(function(r){var u=r.user_email||'sistem';if(users.indexOf(u)<0) users.push(u);});
+  users.sort();
+  userSel.innerHTML='<option value="">Toți utilizatorii</option>'+users.map(function(u){return '<option value="'+esc(u)+'"'+(u===user?' selected':'')+'>'+esc(u)+'</option>';}).join('');
+  var term=(document.getElementById('hist-search').value||'').trim().toLowerCase();
+  var ACT={INSERT:['Adăugat','#16a34a','#f0fdf4'],UPDATE:['Modificat','#b45309','#fffbeb'],DELETE:['Șters','#dc2626','#fef2f2']};
+  var shown=0;
+  var html=histRows.map(function(r){
+    var who=r.user_email||'sistem';
+    if(user&&who!==user) return '';
+    var act=ACT[r.action]||[r.action,'#64748b','#f8fafc'];
+    var ent=HIST_TABLES[r.table_name]||r.table_name;
+    var title=histTitle(r),pat=histPatientName(r);
+    var lines=[];
+    if(r.action==='UPDATE'){
+      (r.changed||[]).forEach(function(k){
+        lines.push('<div><b>'+esc(HIST_FIELDS[k]||k)+'</b>: <span style="color:#94a3b8;text-decoration:line-through">'+esc(histVal(r.old_data&&r.old_data[k]))+'</span> → <span style="color:#0f172a">'+esc(histVal(r.new_data&&r.new_data[k]))+'</span></div>');
+      });
+    } else {
+      var data=r.action==='DELETE'?r.old_data:r.new_data;
+      Object.keys(data||{}).forEach(function(k){
+        if(HIST_SKIP.indexOf(k)>=0) return;
+        var v=data[k];if(v===null||v===''||v===undefined) return;
+        lines.push('<div><b>'+esc(HIST_FIELDS[k]||k)+'</b>: '+esc(histVal(v))+'</div>');
+      });
+    }
+    var when=new Date(r.at).toLocaleString('ro-RO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    var text=[who,act[0],ent,title,pat,lines.join(' ')].join(' ').replace(/<[^>]+>/g,' ').toLowerCase();
+    if(term&&text.indexOf(term)<0) return '';
+    shown++;
+    var details=r.action==='UPDATE'?'<div style="margin-top:6px;font-size:12px;line-height:1.6">'+lines.join('')+'</div>'
+      :(lines.length?'<details style="margin-top:6px;font-size:12px;line-height:1.6"><summary style="cursor:pointer;color:#64748b">Detalii ('+lines.length+')</summary>'+lines.join('')+'</details>':'');
+    return '<div style="border:1px solid #e2e8f0;border-left:4px solid '+act[1]+';border-radius:10px;padding:10px 14px;margin-bottom:8px;background:#fff">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px">'
+      +'<div><span style="background:'+act[2]+';color:'+act[1]+';font-weight:700;border-radius:6px;padding:2px 8px;font-size:11px">'+esc(act[0])+'</span> '
+      +'<b style="color:#0c3560">'+esc(ent)+'</b>'+(title?' · '+esc(histVal(title)):'')+(pat?' · <span style="color:#475569">👤 '+esc(pat)+'</span>':'')+'</div>'
+      +'<div style="color:#64748b;font-size:12px">'+esc(when)+' · <b>'+esc(who)+'</b></div></div>'
+      +details+'</div>';
+  }).join('');
+  if(!histRows.length) html='<div style="text-align:center;color:#94a3b8;padding:40px;font-size:14px">Nicio modificare în perioada aleasă.</div>';
+  else if(!shown) html='<div style="text-align:center;color:#94a3b8;padding:40px;font-size:14px">Nimic nu corespunde filtrelor (din '+histRows.length+' încărcate).</div>';
+  if(histHasMore) html+='<div style="text-align:center;margin:12px 0"><button class="btn" onclick="renderHistory(true)">Încarcă mai multe</button></div>';
+  body.innerHTML='<div style="font-size:12px;color:#64748b;margin-bottom:8px">'+shown+' afișate din '+histRows.length+' încărcate'+(histHasMore?' (mai sunt)':'')+'</div>'+html;
+}
+// ---- END ISTORIC MODIFICARI ----
+
 // ---- BLOC ADMINISTRATIV (nivel suplimentar de securitate) ----
-var ADMIN_TABS=['debts','reports','salaries','stats'];
+var ADMIN_TABS=['debts','reports','salaries','stats','history'];
 var ADMIN_IDLE_MS=10*60*1000;       // se blochează după 10 minute de inactivitate
 var ADMIN_FARA_PAROLA=true;  // TEMPORAR: zona administrativa e deschisa fara parola. Pune false ca sa revina parola.
 var adminUnlocked=ADMIN_FARA_PAROLA, adminLastActivity=0, adminPendingTab=null;
