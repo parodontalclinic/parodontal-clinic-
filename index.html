@@ -1785,7 +1785,7 @@ async function doLogin(){
   if(error){err.textContent='Eroare: '+error.message;return;}
   state.currentUser=data.user;showApp();
 }
-async function doLogout(){adminUnlocked=false;updateAdminUI();
+async function doLogout(){adminUnlocked=ADMIN_FARA_PAROLA;updateAdminUI();
   await sb.auth.signOut();
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('login-screen').classList.remove('hidden');
@@ -3286,7 +3286,8 @@ function switchTabInner(tab){
 // ---- BLOC ADMINISTRATIV (nivel suplimentar de securitate) ----
 var ADMIN_TABS=['debts','reports','salaries','stats'];
 var ADMIN_IDLE_MS=10*60*1000;       // se blochează după 10 minute de inactivitate
-var adminUnlocked=false, adminLastActivity=0, adminPendingTab=null;
+var ADMIN_FARA_PAROLA=true;  // TEMPORAR: zona administrativa e deschisa fara parola. Pune false ca sa revina parola.
+var adminUnlocked=ADMIN_FARA_PAROLA, adminLastActivity=0, adminPendingTab=null;
 var adminFails=0, adminLockedUntil=0;
 
 function switchTab(tab){
@@ -3663,6 +3664,7 @@ async function deleteSalaryPayment(id){
 }
 
 function lockAdmin(silent){
+  if(ADMIN_FARA_PAROLA) return;  // TEMPORAR: fara blocare cat timp parola e dezactivata
   adminUnlocked=false;updateAdminUI();
   var active=document.querySelector('.tab-content.active');
   if(active&&ADMIN_TABS.indexOf(active.id.replace('tab-',''))>=0) switchTabInner('patients');
@@ -3670,7 +3672,7 @@ function lockAdmin(silent){
 }
 function updateAdminUI(){
   var b=document.getElementById('admin-lock-btn');
-  if(b){if(adminUnlocked) b.classList.remove('hidden'); else b.classList.add('hidden');}
+  if(b){if(adminUnlocked&&!ADMIN_FARA_PAROLA) b.classList.remove('hidden'); else b.classList.add('hidden');}
   var o=document.getElementById('admin-open-btn');
   if(o) o.style.display=adminUnlocked?'none':'';
   ADMIN_TABS.forEach(function(t){
