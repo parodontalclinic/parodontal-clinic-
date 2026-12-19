@@ -3941,11 +3941,12 @@ function unlName(title){ // numele probabil din titlu: {last,first}
   var a=unlTokens(out[0])[0],b=unlTokens(out[1])[0];
   return (unlGiven[a]||0)>(unlGiven[b]||0)?{last:out[1],first:out[0]}:{last:out[0],first:out[1]};
 }
+function unlClean(s){return String(s||'').replace(/\([^)]*\)?/g,' ').split(',')[0].replace(/\bvar[\s.]*\d+/gi,' ').trim();}
 function unlBuildIndex(){
   unlGiven={};
   unlIndex=state.patients.map(function(p){
-    var g=unlTokens(String(p.name||'').trim().split(/\s+/).pop())[0];if(g) unlGiven[g]=(unlGiven[g]||0)+1;
-    return {p:p,t:unlTokens(p.name),ph:normPhone(unlPhone(p.phone)||p.phone)};
+    var nm=unlClean(p.name),g=unlTokens(nm.split(/\s+/).pop())[0];if(g) unlGiven[g]=(unlGiven[g]||0)+1;
+    return {p:p,t:unlTokens(nm),ph:normPhone(unlPhone(p.phone)||p.phone)};
   });
 }
 function unlSuggest(g){
