@@ -328,13 +328,15 @@ tr:last-child td{border-bottom:none}
             <option value="Italiană">🇮🇹 Italiană</option>
             <option value="Altă limbă">🌐 Altă limbă</option>
           </select>
-          <label>Sursa pacientului</label>
+          <label>Sursa pacientului <span style="color:#dc2626">*</span></label>
           <select id="p-source">
             <option value="">— Selectează —</option>
             <option value="Facebook">📘 Facebook</option>
             <option value="Instagram">📸 Instagram</option>
             <option value="TikTok">🎵 TikTok</option>
             <option value="Recomandare">🤝 Recomandare</option>
+            <option value="Trecător">🚶 Trecător</option>
+            <option value="Nu știe">❔ Nu știe</option>
           </select>
           <label>Observații</label><textarea id="p-notes" placeholder="Note suplimentare..."></textarea>
           <button class="btn btn-primary btn-full" onclick="addPatient()">+ Salvează pacient</button>
@@ -2066,7 +2068,7 @@ function renderPatients(){
       +'onfocus="this.style.borderColor=\'#0c3560\';this.style.background=\'#fff\'" '
       +'onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'">'
       +'<option value="">— Sursă —</option>'
-      +['Facebook','Instagram','TikTok','Recomandare'].map(function(o){var ic={Facebook:'📘',Instagram:'📸',TikTok:'🎵',Recomandare:'🤝'}[o];return '<option value="'+o+'"'+(p.source===o?' selected':'')+'>'+ic+' '+o+'</option>';}).join('')
+      +Object.keys(PATIENT_SOURCES).map(function(o){var ic=PATIENT_SOURCES[o];return '<option value="'+o+'"'+(p.source===o?' selected':'')+'>'+ic+' '+o+'</option>';}).join('')
       +'</select>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:4px;margin-top:4px" onclick="event.stopPropagation()">'
@@ -2108,6 +2110,14 @@ async function savePatientCardNumber(patId){
   showNotif('✓ Nr. cartelă salvat!');
 }
 
+// sursele pacienților: lista unică, folosită peste tot
+var PATIENT_SOURCES={Facebook:'📘',Instagram:'📸',TikTok:'🎵',Recomandare:'🤝','Trecător':'🚶','Nu știe':'❔'};
+// sursa scrisă de recepție în titlul sau notele programării; două surse diferite = nesigur, nu se propune
+function sourceHint(t){
+  t=String(t||'');
+  var r=[[/facebook|\bfb\b/i,'Facebook'],[/instagram|\binsta\b/i,'Instagram'],[/tik\s?-?tok/i,'TikTok'],[/recomand/i,'Recomandare']].filter(function(x){return x[0].test(t);});
+  return r.length===1?r[0][1]:'';
+}
 async function savePatientSource(patId){
   var sel=document.getElementById('src-'+patId);
   if(!sel) return;
@@ -2299,6 +2309,8 @@ async function addPatient(){
   var firstname=document.getElementById('p-firstname').value.trim();
   var name=(lastname+' '+firstname).trim();
   if(!name){showNotif('Introduceți numele!',false);return;}
+  var srcEl=document.getElementById('p-source');
+  if(srcEl&&!srcEl.value){showNotif('Alege sursa pacientului! Dacă nu se cunoaște, alege „Nu știe”.',false);srcEl.focus();return;}
   var bddd=(document.getElementById('p-bday-dd')||{}).value||'';
   var bdmm=(document.getElementById('p-bday-mm')||{}).value||'';
   var bdyy=(document.getElementById('p-bday-yy')||{}).value||'';
@@ -3546,7 +3558,7 @@ function salReceiptsHtml(d,o){
 
 // ---- STATISTICI: planuri acceptate ----
 var statsCache=null;
-var STATS_SOURCES=['Facebook','Instagram','TikTok','Recomandare'];
+var STATS_SOURCES=Object.keys(PATIENT_SOURCES);
 async function renderStats(force){
   var body=document.getElementById('stats-body');
   var ys=document.getElementById('stats-year');
@@ -4046,13 +4058,13 @@ function unlRowHtml(g,i){
     +'<input list="unl-dl" placeholder="'+(s.length?'altă fișă...':'caută o fișă...')+'" onchange="unlPick('+i+',this)" style="padding:4px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;width:210px"></div>';
   if(unlOpen===i){
     var nm=unlName(a.title),t=String(a.title||'')+' '+(a.notes||''),st='padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:150px';
-    var src=/facebook|\bfb\b/i.test(t)?'Facebook':/instagram|\binsta\b/i.test(t)?'Instagram':/tik\s?tok/i.test(t)?'TikTok':/recomand/i.test(t)?'Recomandare':'',lang=/\brus\b/i.test(t)?'Rusă':'';
+    var src=sourceHint(t),lang=/\brus\b/i.test(t)?'Rusă':'';
     var o=function(l,v,e){return '<option value="">'+e+'</option>'+l.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>';}).join('');};
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:10px;background:#f8fafc;border-radius:8px">'
       +'<input id="unl-last" placeholder="Nume de familie" value="'+esc(nm.last)+'" style="'+st+'"><button class="btn btn-sm" onclick="unlSwap()" title="Inversează numele cu prenumele" style="font-size:12px">⇄</button>'
       +'<input id="unl-first" placeholder="Prenume" value="'+esc(nm.first)+'" style="'+st+'"><input id="unl-phone" placeholder="Telefon" value="'+esc(g.phone)+'" style="'+st+'">'
       +'<select id="unl-lang" style="'+st+'">'+o(['Română','Rusă','Engleză','Italiană','Altă limbă'],lang,'Limba...')+'</select>'
-      +'<select id="unl-src" style="'+st+'">'+o(['Facebook','Instagram','TikTok','Recomandare'],src,'Sursa...')+'</select>'
+      +'<select id="unl-src" style="'+st+'">'+o(Object.keys(PATIENT_SOURCES),src,'Sursa *')+'</select>'
       +'<button class="btn btn-primary btn-sm" onclick="unlCreate('+i+')" style="font-size:12px">Salvează fișa și leagă</button><button class="btn btn-sm" onclick="unlForm(-1)" style="font-size:12px">Renunță</button></div>';
   }
   return h+'</div>';
@@ -4101,6 +4113,7 @@ async function unlCreate(i){
   var v=function(id){return document.getElementById(id).value.trim();};
   var name=(v('unl-last')+' '+v('unl-first')).trim(),phone=v('unl-phone');
   if(!name){showNotif('Introdu numele!',false);return;}
+  if(!v('unl-src')){showNotif('Alege sursa pacientului! Dacă nu se cunoaște, alege „Nu știe”.',false);document.getElementById('unl-src').focus();return;}
   var np=normPhone(phone),nn=normName(name);
   var dup=state.patients.filter(function(p){return (np&&normPhone(p.phone)===np)||normName(p.name)===nn;});
   if(dup.length&&!confirm('Există deja: '+dup.slice(0,4).map(unlPatLabel).join('; ')+'.\n\nCreezi totuși o fișă nouă?')) return;
@@ -4141,6 +4154,62 @@ function openPatientFromReport(id){
   ['search-phone','search-card'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});
   var e=document.getElementById('search-name');if(e)e.value=p.name;
   renderPatients();
+}
+// ---- FIȘE FĂRĂ SURSĂ ----
+var srcHints={};
+async function loadSourceHints(){
+  srcHints={};
+  var w=['facebook','fb','insta','tik','recomand'],f=[];
+  w.forEach(function(x){f.push('title.ilike.%'+x+'%','notes.ilike.%'+x+'%');});
+  var rows=await fetchAllRows(function(){return sb.from('appointments').select('id,patient_id,title,notes').not('patient_id','is',null).or(f.join(','));});
+  var by={};
+  rows.forEach(function(a){var s=sourceHint((a.title||'')+' '+(a.notes||''));if(s){(by[a.patient_id]=by[a.patient_id]||{})[s]=a.title||'';}});
+  Object.keys(by).forEach(function(p){var k=Object.keys(by[p]);if(k.length===1) srcHints[p]={src:k[0],title:by[p][k[0]]};});
+}
+function noSourceList(){
+  return state.patients.filter(function(p){return !p.source;}).sort(function(a,b){
+    return (srcHints[b.id]?1:0)-(srcHints[a.id]?1:0)||new Date(b.created_at||0)-new Date(a.created_at||0);});
+}
+function sourceRowExtra(p){
+  var x=srcHints[p.id];
+  return (x?'<button class="btn btn-sm" data-id="'+p.id+'" data-src="'+esc(x.src)+'" onclick="setPatientSourceFromReport(this.dataset.id,this.dataset.src)" title="Din programare: '+esc(x.title)+'" style="font-size:11px;background:#f0fdf4;border-color:#16a34a">'+PATIENT_SOURCES[x.src]+' '+esc(x.src)+' ?</button>':'')
+    +'<select data-id="'+p.id+'" onchange="setPatientSourceFromReport(this.dataset.id,this.value)" style="font-size:11px;padding:3px;width:auto"><option value="">Alege sursa…</option>'
+    +Object.keys(PATIENT_SOURCES).map(function(o){return '<option value="'+o+'">'+PATIENT_SOURCES[o]+' '+o+'</option>';}).join('')+'</select>';
+}
+function drawNoSource(){
+  var box=document.getElementById('nosrc-list');if(!box) return;
+  var l=noSourceList(),n=l.filter(function(p){return srcHints[p.id];}).length,top=box.scrollTop;
+  var c=document.getElementById('nosrc-count');c.textContent=l.length||'✓ OK';c.style.background=l.length?'#d97706':'#dcfce7';c.style.color=l.length?'#fff':'#16a34a';
+  box.innerHTML=(n?'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#f0fdf4;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:12px;color:#166534"><span>La '+n+' pacienți sursa apare deja în titlul programării (butonul verde).</span><button class="btn btn-sm" onclick="acceptSourceHints()" style="font-size:11px">Acceptă toate cele '+n+'</button></div>':'')
+    +l.slice(0,200).map(function(p){
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span>'+esc(p.name)+(p.phone?' <span style="color:#94a3b8">'+esc(p.phone)+'</span>':'')+'</span>'
+        +'<span style="display:flex;gap:6px;align-items:center">'+sourceRowExtra(p)+'<button class="btn btn-sm" onclick="openPatientFromReport(\''+p.id+'\')" style="font-size:11px">Deschide</button></span></div>';}).join('')
+    +(l.length>200?'<div style="font-size:12px;color:#94a3b8;padding:8px 0">…și încă '+(l.length-200)+'. Apar pe măsură ce completezi.</div>':'')
+    ||'<div style="color:#94a3b8;font-size:13px">Toate fișele au sursă.</div>';
+  box.scrollTop=top;
+}
+async function writeSource(ids,val){ // nu suprascrie o sursă completată între timp de altcineva
+  var r=await sb.from('patients').update({source:val}).in('id',ids).is('source',null).select('id');
+  if(r.error) throw r.error;
+  ids.forEach(function(id){var p=state.patients.find(function(x){return x.id===id;});if(p&&(r.data||[]).some(function(x){return x.id===id;})) p.source=val;});
+  return (r.data||[]).length;
+}
+async function setPatientSourceFromReport(id,val){
+  if(!val||!PATIENT_SOURCES[val]) return;
+  try{
+    if(await writeSource([id],val)) showNotif('✓ Sursă salvată!');
+    else showNotif('Sursa a fost completată între timp de altcineva. Reîncarcă pagina.',false);
+  }catch(e){showNotif('Eroare: '+(e.message||e),false);}
+  drawNoSource();
+}
+async function acceptSourceHints(){
+  var by={},n=0;
+  noSourceList().forEach(function(p){var x=srcHints[p.id];if(x){(by[x.src]=by[x.src]||[]).push(p.id);n++;}});
+  if(!n||!confirm('Completez sursa la '+n+' pacienți, după ce a scris recepția în programări?\n\n'+Object.keys(by).map(function(s){return s+': '+by[s].length;}).join('\n'))) return;
+  var done=0;
+  try{for(var s of Object.keys(by)) done+=await writeSource(by[s],s);showNotif('✓ Sursă completată la '+done+' pacienți');}
+  catch(e){showNotif('Eroare după '+done+' pacienți: '+(e.message||e),false);}
+  drawNoSource();
 }
 async function setPatientLangFromReport(id,val){
   if(!val)return;
@@ -4206,6 +4275,7 @@ async function renderReports(){
   weeklyReportText=lines.join('\n');
 
   // data quality
+  try{await loadSourceHints();}catch(e){console.error(e);}
   var noPhone=state.patients.filter(function(p){return !(p.phone||'').replace(/[^0-9]/g,'');});
   var noLang=state.patients.filter(function(p){return !p.language;});
   var dups=findDuplicates();
@@ -4220,11 +4290,13 @@ async function renderReports(){
   }
   var langOpts='<select onchange="setPatientLangFromReport(this.dataset.id,this.value)" data-id="@@" style="font-size:11px;padding:3px"><option value="">Setează limba…</option><option>Română</option><option>Rusă</option><option>Engleză</option><option>Italiană</option><option>Altă limbă</option></select>';
   html+='<div style="font-size:15px;font-weight:700;color:#0c3560;margin:6px 0 10px">🧹 Calitatea datelor</div>'
+    +'<details class="card" style="padding:14px 16px;margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;color:#0c3560">Fără sursă <span id="nosrc-count" style="font-size:11px;padding:2px 9px;border-radius:999px;margin-left:6px"></span></summary><div id="nosrc-list" style="margin-top:10px;max-height:420px;overflow-y:auto"></div></details>'
     +section('Pacienți duplicați',dups.length,'#dc2626',dups.map(function(g){
       return '<div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:#dc2626;text-transform:uppercase">'+g.reason+'</div>'+g.list.map(function(p){return pl(p);}).join('')+'</div>';}).join(''))
     +section('Fără telefon',noPhone.length,'#d97706',noPhone.slice(0,300).map(function(p){return pl(p);}).join('')+(noPhone.length>300?'<div style="font-size:12px;color:#94a3b8">…și încă '+(noPhone.length-300)+'</div>':''))
     +section('Fără limbă setată',noLang.length,'#d97706',noLang.slice(0,300).map(function(p){return pl(p,langOpts.replace('@@',p.id));}).join('')+(noLang.length>300?'<div style="font-size:12px;color:#94a3b8">…și încă '+(noLang.length-300)+'</div>':''));
   body.innerHTML=html;
+  drawNoSource();
 }
 function copyWeeklyReport(){
   if(!weeklyReportText){showNotif('Raportul nu e încărcat încă.',false);return;}
