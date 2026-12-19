@@ -743,6 +743,11 @@ tr:last-child td{border-bottom:none}
               <button class="btn btn-sm" onclick="openRemcatModal()" style="font-size:11px;background:#f0fdf4;color:#166534;border-color:#86efac">📋 Catalog</button>
             </div>
           </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button class="btn btn-sm" id="rem-filter-igiena" onclick="filterReminders('igiena')" style="font-size:12px">🦷 Igienizare – de sunat</button>
+            <button class="btn btn-sm" id="rem-filter-implant" onclick="filterReminders('implant')" style="font-size:12px">🔩 Control implant – de sunat</button>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-bottom:10px">Dacă medicul nu a pus notificare după igienizare sau implantare, softul o creează singur în noaptea următoare, la 6 luni. Pacienții cu programare viitoare nu apar la „de sunat”.</div>
           <input id="rem-search" type="text" placeholder="🔍 Caută pacient: nume, telefon sau nr. cartelă..." oninput="renderRemindersList()" style="width:100%;margin-bottom:12px;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px">
           <div id="reminders-list"><div class="loading">Se încarcă...</div></div>
         </div>
@@ -5388,12 +5393,33 @@ async function addReminder(){
   updateReminderBadge();
 }
 
+var rem_next={}; // pacient -> următoarea programare {d, maybe}, comună pentru fișele aceleiași persoane
+function remKind(t){return /igieniz|detartraj/i.test(t||'')?'igiena':/implant|all.?on|sinus/i.test(t||'')?'implant':'';} // la fel ca rem_kind() din baza de date
+function remVisits(appts){
+  rem_next={};if(!state.patients.length) return;
+  unlBuildIndex();
+  var put=function(id,d,maybe){var o=rem_next[id];if(!o||(o.maybe&&!maybe)||(o.maybe===maybe&&d<o.d)) rem_next[id]={d:d,maybe:maybe};};
+  appts.forEach(function(a){
+    if(a.patient_id) put(a.patient_id,a.start_at,false);
+    else if(a.patient_link!=='ignorat') unlSuggest({title:a.title,phone:unlPhone((a.title||'')+' '+(a.notes||''))}).forEach(function(m){put(m.p.id,a.start_at,true);});
+  });
+  planGroups(state.patients.map(function(p){return {p:p};})).forEach(function(g){
+    if(g.length>1) g.map(function(r){return rem_next[r.p.id];}).filter(Boolean).forEach(function(o){g.forEach(function(r){put(r.p.id,o.d,o.maybe);});});
+  });
+}
+function remToCall(r,kind){ // de sunat: ajunsă la termen (sau în 7 zile), fără programare viitoare
+  return remKind(r.type)===kind&&isActive(r)&&!rem_next[r.patient_id]&&new Date(r.remind_at)<=new Date(Date.now()+7*86400000);
+}
 async function loadReminders(){
-  var{data,error}=await sb.from('reminders')
-    .select('*, patients(name,phone,card_number)')
-    .order('remind_at',{ascending:true});
-  if(error){console.error(error);return;}
-  state_reminders=(data||[]).filter(function(r){return r.type!=='🎂 Zi de naștere';});
+  var data;
+  try{
+    var d=await Promise.all([
+      fetchAllRows(function(){return sb.from('reminders').select('*, patients(name,phone,card_number)');},true),
+      fetchAllRows(function(){return sb.from('appointments').select('id,patient_id,patient_link,title,notes,start_at').gt('start_at',new Date().toISOString());},true)]);
+    data=d[0];remVisits(d[1]);
+  }catch(error){console.error(error);showNotif('Notificările nu s-au putut încărca: '+(error.message||error),false);return;}
+  data.sort(function(a,b){return new Date(a.remind_at)-new Date(b.remind_at);});
+  state_reminders=data.filter(function(r){return r.type!=='🎂 Zi de naștere';});
   renderRemindersList();
   updateReminderBadge();
 }
@@ -5420,7 +5446,7 @@ function updateReminderBadge(){
 
 function filterReminders(f){
   rem_filter=f;
-  ['all','urgent','soon','upcoming'].forEach(function(k){
+  ['all','urgent','soon','upcoming','igiena','implant'].forEach(function(k){
     var btn=document.getElementById('rem-filter-'+k);
     if(!btn)return;
     btn.style.background=k===f?'#0c3560':'';
@@ -5437,7 +5463,10 @@ function renderRemindersList(){
   var week=new Date(now.getTime()+7*24*60*60*1000);
   var month=new Date(now.getTime()+30*24*60*60*1000);
 
+  [['igiena','🦷 Igienizare – de sunat'],['implant','🔩 Control implant – de sunat']].forEach(function(k){
+    var b=document.getElementById('rem-filter-'+k[0]);if(b) b.textContent=k[1]+' ('+state_reminders.filter(function(r){return remToCall(r,k[0]);}).length+')';});
   var filtered=state_reminders.filter(function(r){
+    if(rem_filter==='igiena'||rem_filter==='implant') return remToCall(r,rem_filter);
     var active=isActive(r);
     var d=new Date(r.remind_at);
     if(rem_filter==='urgent') return active&&d<=now;
@@ -5446,6 +5475,7 @@ function renderRemindersList(){
     // 'all' — show everything
     return true;
   });
+  if(rem_filter==='igiena'||rem_filter==='implant') filtered.sort(function(a,b){return (a.status==='no_answer'?1:0)-(b.status==='no_answer'?1:0);}); // „Nu răspunde” la urmă
   var qEl=document.getElementById('rem-search');
   var q=qEl?qEl.value.trim().toLowerCase():'';
   if(q){
@@ -5524,7 +5554,7 @@ function renderRemindersList(){
     actions+='<button class="btn btn-danger" onclick="deleteReminder(\''+r.id+'\')" style="font-size:11px;padding:4px 10px">Șterge</button>';
     actions+='</div></div>';
 
-    return '<div class="rem-card '+cardClass+'">'      +'<div style="display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap">'      +'<div style="flex:1">'      +'<div class="rem-patient">'+esc(pat.name||'—')        +(pat.phone?'<span style="font-size:11px;font-weight:400;color:#64748b;margin-left:8px">📞 '+esc(pat.phone)+'</span>':'')        +'</div>'      +'<div class="rem-type">'+esc(r.type)+'</div>'      +(r.note?'<div class="rem-note">'+esc(r.note)+'</div>':'')            +planSummary      +'</div>'      +'<div style="text-align:right;flex-shrink:0">'      +statusLabel      +'<div class="rem-date" style="margin-top:4px">📅 '+d.toLocaleDateString('ro-RO',{day:'2-digit',month:'long',year:'numeric'})+'</div>'      +timeLabel      +'</div>'      +'</div>'      +actions      +'</div>';
+    return '<div class="rem-card '+cardClass+'">'      +'<div style="display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap">'      +'<div style="flex:1">'      +'<div class="rem-patient">'+esc(pat.name||'—')        +(pat.phone?'<span style="font-size:11px;font-weight:400;color:#64748b;margin-left:8px">📞 '+esc(pat.phone)+'</span>':'')        +'</div>'      +'<div class="rem-type">'+esc(r.type)+'</div>'      +(r.note?'<div class="rem-note">'+esc(r.note)+'</div>':'')            +(isActive(r)&&rem_next[r.patient_id]?'<div style="font-size:12px;color:#166534;margin-top:2px">📅 '+(rem_next[r.patient_id].maybe?'Posibilă programare':'Are programare')+' pe '+new Date(rem_next[r.patient_id].d).toLocaleDateString('ro-RO')+'</div>':'')            +planSummary      +'</div>'      +'<div style="text-align:right;flex-shrink:0">'      +statusLabel      +'<div class="rem-date" style="margin-top:4px">📅 '+d.toLocaleDateString('ro-RO',{day:'2-digit',month:'long',year:'numeric'})+'</div>'      +timeLabel      +'</div>'      +'</div>'      +actions      +'</div>';
   }).join('');
 }
 
