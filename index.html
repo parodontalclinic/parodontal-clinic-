@@ -207,6 +207,9 @@ tr:last-child td{border-bottom:none}
     <button class="sidebar-btn" id="sbtn-calendar" onclick="switchTab('calendar')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendar
     </button>
+    <button class="sidebar-btn" id="sbtn-plans" onclick="switchTab('plans')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></svg>Planuri nefinalizate
+    </button>
     <button class="sidebar-btn" id="sbtn-recommendations" onclick="switchTab('recommendations')">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>Recomandări
     </button>
@@ -299,6 +302,7 @@ tr:last-child td{border-bottom:none}
 
       <button class="tab-btn" id="tab-btn-receipt" onclick="switchTab('receipt')">🧾 Bon de plată</button>
       <button class="tab-btn" id="tab-btn-calendar" onclick="switchTab('calendar')">📅 Calendar</button>
+      <button class="tab-btn" id="tab-btn-plans" onclick="switchTab('plans')">📞 Planuri nefinalizate</button>
     </div>
 
     <!-- PACIENTI -->
@@ -860,6 +864,24 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
+    <!-- PLANURI NEFINALIZATE TAB -->
+    <div id="tab-plans" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:18px;font-weight:700;color:#0c3560">📞 Planuri de tratament nefinalizate</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="plans-type" onchange="renderPlans()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0;width:auto"><option value="">Neîncepute și întrerupte</option><option value="nou">Doar neîncepute</option><option value="intrerupt">Doar întrerupte</option></select>
+          <select id="plans-doc" onchange="renderPlans()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0;width:auto"><option value="">Toți medicii</option></select>
+          <input id="plans-search" oninput="renderPlans()" placeholder="🔍 Nume sau telefon..." style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #e2e8f0;width:190px">
+          <button class="btn" onclick="loadPlans()" style="font-size:12px">🔄 Actualizează</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:12px">Sumele sunt procedurile nebifate din plan, cu reducerea etapei, fără „Diagnostic”. Pacienții cu programare viitoare, în pauză între etape sau veniți de curând nu apar la „De sunat”.</div>
+      <div id="plans-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:12px"></div>
+      <div id="plans-views" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="plans-list"><div class="loading">Se încarcă...</div></div>
+    </div>
+    <!-- END PLANURI NEFINALIZATE TAB -->
+
     <!-- DATORII TAB -->
     <div id="tab-debts" class="tab-content">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
@@ -933,7 +955,7 @@ tr:last-child td{border-bottom:none}
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <select id="hist-period" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="1">Ultimele 24 de ore</option><option value="7" selected>Ultimele 7 zile</option><option value="30">Ultimele 30 de zile</option><option value="90">Ultimele 90 de zile</option><option value="all">Tot istoricul</option></select>
-          <select id="hist-table" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toate tipurile</option><option value="patients">Pacienți</option><option value="stage_items">Proceduri din plan</option><option value="stages">Etape</option><option value="payment_receipts">Bonuri</option><option value="appointments">Programări</option><option value="reminders">Notificări</option><option value="procedures">Catalog proceduri</option><option value="medical_cards">Cartele medicale</option><option value="patient_documents">Documente</option><option value="salary_rates">Procente salarii</option><option value="salary_payments">Plăți salarii</option><option value="variants">Variante de plan</option><option value="reminder_types">Tipuri de notificări</option><option value="doctor_settings">Setări medici</option><option value="admin_users">Administratori</option><option value="trash">Coș – ștergeri definitive</option></select>
+          <select id="hist-table" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toate tipurile</option><option value="patients">Pacienți</option><option value="stage_items">Proceduri din plan</option><option value="stages">Etape</option><option value="payment_receipts">Bonuri</option><option value="appointments">Programări</option><option value="reminders">Notificări</option><option value="plan_calls">Apeluri plan tratament</option><option value="procedures">Catalog proceduri</option><option value="medical_cards">Cartele medicale</option><option value="patient_documents">Documente</option><option value="salary_rates">Procente salarii</option><option value="salary_payments">Plăți salarii</option><option value="variants">Variante de plan</option><option value="reminder_types">Tipuri de notificări</option><option value="doctor_settings">Setări medici</option><option value="admin_users">Administratori</option><option value="trash">Coș – ștergeri definitive</option></select>
           <select id="hist-action" onchange="renderHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toate acțiunile</option><option value="INSERT">Adăugări</option><option value="UPDATE">Modificări</option><option value="DELETE">Ștergeri</option></select>
           <select id="hist-user" onchange="drawHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px"><option value="">Toți utilizatorii</option></select>
           <input id="hist-search" type="search" placeholder="Caută (pacient, procedură...)" oninput="drawHistory()" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;min-width:200px">
@@ -3306,6 +3328,7 @@ function switchTabInner(tab){
   if(tab==='receipt') loadReceiptPatients();
   if(tab==='trash') renderTrash();
   if(tab==='debts') loadDebtReport();
+  if(tab==='plans') loadPlans();
   if(tab==='reports') renderReports();
   if(tab==='salaries') renderSalaries();
   if(tab==='stats') renderStats(true);
@@ -3324,8 +3347,8 @@ function switchTabInner(tab){
 
 // ---- ISTORIC MODIFICARI (citeste tabelul audit_log, completat automat de baza de date) ----
 var HIST_PAGE=200, histRows=[], histHasMore=false, histStages={};
-var HIST_TABLES={patients:'Pacient',stages:'Etapă',stage_items:'Procedură din plan',variants:'Variantă de plan',procedures:'Catalog proceduri',payment_receipts:'Bon',appointments:'Programare',reminders:'Notificare',reminder_types:'Tip de notificare',medical_cards:'Cartelă medicală',patient_documents:'Document',salary_rates:'Procent salariu',salary_payments:'Plată salariu',doctor_settings:'Setări medic',admin_users:'Administrator',trash:'Coș – ștergere definitivă'};
-var HIST_FIELDS={name:'Nume',title:'Titlu',phone:'Telefon',diagnosis:'Diagnostic',notes:'Note',note:'Notă',doctor:'Medic',birthdate:'Data nașterii',language:'Limba',card_number:'Nr. cartelă',source:'Sursa',price:'Preț',category:'Categorie',explanation:'Explicație',done:'Efectuat',done_at:'Efectuat la',done_by:'Efectuat de',payment_status:'Status plată',paid_amount:'Achitat',receipt_deleted:'Bon anulat',variant:'Variantă',discount:'Reducere',position:'Poziție',months_after:'Luni după',duration_days:'Durata (zile)',start_at:'Început',end_at:'Sfârșit',color:'Culoare',type:'Tip',remind_at:'Data notificării',status:'Status',total:'Total',items:'Proceduri',amount:'Sumă',period:'Perioada',paid_at:'Plătit la',percent:'Procent',first_name:'Prenume',last_name:'Nume',file_type:'Tip fișier',file_size:'Mărime',label:'Denumire',deleted_at:'Șters la',deleted_by:'Șters de',plan_created_at:'Plan creat la',patient_type:'Tip pacient',arch:'Arcadă',email:'Email'};
+var HIST_TABLES={plan_calls:'Apel plan tratament',patients:'Pacient',stages:'Etapă',stage_items:'Procedură din plan',variants:'Variantă de plan',procedures:'Catalog proceduri',payment_receipts:'Bon',appointments:'Programare',reminders:'Notificare',reminder_types:'Tip de notificare',medical_cards:'Cartelă medicală',patient_documents:'Document',salary_rates:'Procent salariu',salary_payments:'Plată salariu',doctor_settings:'Setări medic',admin_users:'Administrator',trash:'Coș – ștergere definitivă'};
+var HIST_FIELDS={result:'Rezultat apel',next_at:'Sunăm din nou la',name:'Nume',title:'Titlu',phone:'Telefon',diagnosis:'Diagnostic',notes:'Note',note:'Notă',doctor:'Medic',birthdate:'Data nașterii',language:'Limba',card_number:'Nr. cartelă',source:'Sursa',price:'Preț',category:'Categorie',explanation:'Explicație',done:'Efectuat',done_at:'Efectuat la',done_by:'Efectuat de',payment_status:'Status plată',paid_amount:'Achitat',receipt_deleted:'Bon anulat',variant:'Variantă',discount:'Reducere',position:'Poziție',months_after:'Luni după',duration_days:'Durata (zile)',start_at:'Început',end_at:'Sfârșit',color:'Culoare',type:'Tip',remind_at:'Data notificării',status:'Status',total:'Total',items:'Proceduri',amount:'Sumă',period:'Perioada',paid_at:'Plătit la',percent:'Procent',first_name:'Prenume',last_name:'Nume',file_type:'Tip fișier',file_size:'Mărime',label:'Denumire',deleted_at:'Șters la',deleted_by:'Șters de',plan_created_at:'Plan creat la',patient_type:'Tip pacient',arch:'Arcadă',email:'Email'};
 var HIST_SKIP=['id','user_id','created_at','patient_id','stage_id','variant_id','gcal_event_id','gcal_calendar_id','gcal_calendar_name','file_url'];
 
 function histField(r,k){
@@ -4303,6 +4326,156 @@ function copyWeeklyReport(){
   navigator.clipboard.writeText(weeklyReportText).then(function(){showNotif('✓ Rezumat copiat!');});
 }
 
+
+// ---- PLANURI NEFINALIZATE (lista de apeluri) ----
+var PLAN_RES={revine:{l:'✅ Revine',d:7,c:'#16a34a'},gandeste:{l:'🤔 Se gândește',d:14,c:'#d97706'},nu_raspunde:{l:'📵 Nu răspunde',d:2,c:'#64748b'},refuza:{l:'✗ Refuză',d:0,c:'#dc2626'}};
+var PLAN_VIEWS={suna:'📞 De sunat',amanat:'⏳ De revenit mai târziu',prog:'📅 Au programare',asteapta:'🦷 Pauză între etape / notificare',recent:'🆕 Recenți',refuz:'✗ Refuză'};
+var planRows=[],planView='suna',planLimit=40,planOpen=null;
+function planDay(t){var d=t?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function planPlus(n){var d=new Date();d.setDate(d.getDate()+n);return planDay(d);}
+function planRo(t){return t?new Date(String(t).length===10?t+'T12:00:00':t).toLocaleDateString('ro-RO'):'—';}
+function planAgo(t){return Math.floor((Date.now()-new Date(t))/86400000);}
+function planBuild(items,stages,appts,rems,calls){
+  var S={},R={},now=new Date().toISOString(),today=planDay();
+  stages.forEach(function(s){S[s.id]=s;});
+  items.forEach(function(x){
+    var s=S[x.stage_id];if(!s||/^\s*diagnostic/i.test(x.category||'')) return; // consultația și radiografiile nu înseamnă început de tratament
+    var r=R[s.patient_id]||(R[s.patient_id]={pid:s.patient_id,left:0,n:0,done:0,first:'',lastDone:'',visits:{},lastVisit:'',next:'',maybe:false,rem:'',calls:[],st:{},doneList:[]});
+    var v=Math.round((x.price||0)*(1-(s.discount||0)/100)),q=r.st[s.id]||(r.st[s.id]={s:s,done:0,left:0});
+    if(x.done){r.done++;q.done++;r.doneList.push([x.done_at||'',v]);if((x.done_at||'')>r.lastDone) r.lastDone=x.done_at;}
+    else{r.n++;q.left++;r.left+=v;}
+    if(x.created_at&&(!r.first||x.created_at<r.first)) r.first=x.created_at;
+  });
+  var P={};state.patients.forEach(function(p){P[p.id]=p;});
+  Object.keys(R).forEach(function(id){var p=P[id];if(p&&p.plan_created_at) R[id].first=p.plan_created_at;});
+  unlBuildIndex();
+  appts.forEach(function(a){
+    var r=a.patient_id&&R[a.patient_id];
+    if(a.start_at>now){
+      if(r){if(!r.next||r.maybe||a.start_at<r.next){r.next=a.start_at;r.maybe=false;}}
+      else if(!a.patient_id&&a.patient_link!=='ignorat') unlSuggest({title:a.title,phone:unlPhone((a.title||'')+' '+(a.notes||''))}).forEach(function(m){
+        var z=R[m.p.id];if(z&&(!z.next||(z.maybe&&a.start_at<z.next))){z.next=a.start_at;z.maybe=true;}});
+    }else if(r){
+      if(a.start_at>r.lastVisit) r.lastVisit=a.start_at;
+      if(planDay(a.start_at)>planDay(r.first||now)) r.visits[planDay(a.start_at)]=1;
+    }
+  });
+  rems.forEach(function(m){var r=R[m.patient_id];
+    if(r&&m.remind_at>now&&(m.status||'active')==='active'&&/continuare|implant|all-on|sinus/i.test(m.type||'')&&(!r.rem||m.remind_at<r.rem)) r.rem=m.remind_at;});
+  calls.slice().sort(function(a,b){return a.created_at<b.created_at?1:-1;}).forEach(function(c){if(R[c.patient_id]) R[c.patient_id].calls.push(c);});
+  return Object.values(R).filter(function(r){return P[r.pid];}).map(function(r){
+    r.p=P[r.pid];r.started=r.done>0;r.nv=Object.keys(r.visits).length;
+    var c=r.calls[0];r.call=c&&!(r.lastDone>c.created_at)?c:null; // dacă a revenit la tratament după apel, apelul vechi nu mai contează
+    var fc=r.calls.length?r.calls[r.calls.length-1].created_at:'';r.back=0;
+    if(fc) r.doneList.forEach(function(d){if(d[0]>fc) r.back+=d[1]||1;});
+    r.heal='';
+    if(r.started){ // pauza dintre etape, scrisă în plan
+      var nx=Object.values(r.st).filter(function(q){return q.left;}).sort(function(a,b){return (a.s.position||0)-(b.s.position||0);})[0];
+      if(nx&&!nx.done&&nx.s.months_after){var h=new Date(r.lastDone);h.setMonth(h.getMonth()+nx.s.months_after);r.heal=planDay(h);}
+    }
+    var act=[r.lastDone,r.lastVisit,r.started?'':r.first].sort().pop();r.act=act;
+    r.due=!!(r.call&&r.call.next_at&&r.call.next_at<=today);
+    r.view=r.next?'prog':r.call&&r.call.result==='refuza'?'refuz':r.call&&r.call.next_at>today?'amanat':r.due?'suna'
+      :r.heal>today||r.rem?'asteapta':act&&planAgo(act)<(r.started?30:7)?'recent':'suna';
+    return r;
+  });
+}
+async function loadPlans(){
+  var box=document.getElementById('plans-list');
+  box.innerHTML='<div class="loading">Se încarcă...</div>';planOpen=null;planLimit=40;
+  try{
+    var d=await Promise.all([
+      fetchAllRows(function(){return sb.from('stage_items').select('id,stage_id,price,category,done,done_at,created_at');},true),
+      fetchAllRows(function(){return sb.from('stages').select('id,patient_id,discount,months_after,position');},true),
+      fetchAllRows(function(){return sb.from('appointments').select('id,patient_id,patient_link,title,notes,start_at');},true),
+      fetchAllRows(function(){return sb.from('reminders').select('id,patient_id,type,status,remind_at');},true),
+      fetchAllRows(function(){return sb.from('plan_calls').select('*');},true)]);
+    planRows=planBuild(d[0],d[1],d[2],d[3],d[4]);
+  }catch(e){console.error(e);box.innerHTML='<div style="color:#dc2626;padding:20px">Lista nu s-a putut încărca: '+esc(e.message||e)+'. Apasă „Actualizează”.</div>';return;}
+  var sel=document.getElementById('plans-doc'),old=sel.value,docs=[...new Set(planRows.filter(function(r){return r.n;}).map(function(r){return r.p.doctor||'';}).filter(Boolean))].sort();
+  sel.innerHTML='<option value="">Toți medicii</option>'+docs.map(function(x){return '<option value="'+esc(x)+'"'+(x===old?' selected':'')+'>'+esc(x)+'</option>';}).join('');
+  renderPlans();
+}
+function planFiltered(){
+  var t=document.getElementById('plans-type').value,doc=document.getElementById('plans-doc').value,q=normName(document.getElementById('plans-search').value),qd=q.replace(/\D/g,'');
+  return planRows.filter(function(r){
+    if(!r.n||r.left<=0) return false;
+    if(t==='nou'&&r.started||t==='intrerupt'&&!r.started) return false;
+    if(doc&&r.p.doctor!==doc) return false;
+    if(q&&!q.split(' ').every(function(w){return normName(r.p.name).includes(w);})&&!(qd.length>2&&(r.p.phone||'').replace(/\D/g,'').includes(qd))) return false;
+    return true;
+  });
+}
+function setPlanView(v){planView=v;planLimit=40;planOpen=null;renderPlans();}
+function renderPlans(){
+  var all=planFiltered(),sum=function(l){return l.reduce(function(a,r){return a+r.left;},0);};
+  var rows=all.filter(function(r){return r.view===planView;}).sort(function(a,b){return (b.due?1:0)-(a.due?1:0)||b.left-a.left;});
+  var call=all.filter(function(r){return r.view==='suna';}),nou=call.filter(function(r){return !r.started;}),back=planRows.filter(function(r){return r.back;});
+  var card=function(l,v,x){return '<div class="stat-card"><div class="lbl">'+l+'</div><div class="val" style="font-size:20px">'+v+'</div><div style="font-size:11px;color:#64748b">'+x+'</div></div>';};
+  document.getElementById('plans-cards').innerHTML=card('De sunat acum',call.length,fmt(sum(call)))+card('Neîncepute',nou.length,fmt(sum(nou)))
+    +card('Întrerupte',call.length-nou.length,fmt(sum(call)-sum(nou)))+card('Au revenit după apel',back.length,'lucrări de '+fmt(back.reduce(function(a,r){return a+r.back;},0)));
+  document.getElementById('plans-views').innerHTML=Object.keys(PLAN_VIEWS).map(function(k){
+    var on=k===planView;return '<button class="btn btn-sm" onclick="setPlanView(\''+k+'\')" style="font-size:12px'+(on?';background:#0c3560;color:#fff;border-color:#0c3560':'')+'">'+PLAN_VIEWS[k]+' ('+all.filter(function(r){return r.view===k;}).length+')</button>';}).join('');
+  document.getElementById('plans-list').innerHTML=rows.slice(0,planLimit).map(planRowHtml).join('')
+    +(rows.length>planLimit?'<button class="btn" onclick="planLimit+=40;renderPlans()" style="width:100%;margin-top:6px">Arată încă '+Math.min(40,rows.length-planLimit)+' din '+(rows.length-planLimit)+'</button>':'')
+    ||'<div style="color:#94a3b8;text-align:center;padding:30px">Niciun pacient în această listă.</div>';
+}
+function planRowHtml(r){
+  var p=r.p,tag=function(t,c){return '<span style="color:'+c+';border:1px solid '+c+';font-size:11px;padding:1px 8px;border-radius:999px;font-weight:700;white-space:nowrap">'+t+'</span>';},info=[],h;
+  if(r.next) info.push('📅 '+(r.maybe?'Posibilă programare (nelegată de fișă)':'Programat')+': '+planRo(r.next));
+  if(r.heal>planDay()) info.push('🦷 Pauză între etape până la '+planRo(r.heal));
+  if(r.rem) info.push('🔔 Notificare la '+planRo(r.rem));
+  if(!r.started&&r.nv>=2) info.push('⚠️ A venit de '+r.nv+' ori după plan. Verifică întâi dacă procedurile au fost bifate.');
+  h='<div class="card" style="padding:12px 16px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px">'
+    +'<div style="font-weight:600;color:#0c3560">'+esc(p.name)+' '+(r.started?tag('Întrerupt','#d97706'):tag('Neînceput','#2563eb'))+(r.due?' '+tag('De sunat din nou','#dc2626'):'')+'</div>'
+    +'<div style="font-size:12px;color:#64748b;margin-top:2px">'+(p.phone?'📞 <a href="tel:'+esc(p.phone.replace(/[^0-9+]/g,''))+'" style="color:#2563eb">'+esc(p.phone)+'</a>':'<b style="color:#dc2626">fără telefon</b>')+(p.doctor?' · '+esc(p.doctor):'')+(p.language?' · '+esc(p.language):'')+'</div>'
+    +'<div style="font-size:12px;color:#64748b">Plan din '+planRo(r.first)+(r.started?' · ultima procedură '+planRo(r.lastDone):'')+(r.lastVisit?' · ultima vizită '+planRo(r.lastVisit):'')+'</div>'
+    +info.map(function(x){return '<div style="font-size:12px;color:#92400e">'+x+'</div>';}).join('')+'</div>'
+    +'<div style="text-align:right"><div style="font-size:18px;font-weight:700;color:#0c3560">'+fmt(r.left)+'</div><div style="font-size:11px;color:#64748b">'+r.n+(r.n===1?' procedură rămasă':' proceduri rămase')+(r.done?' · '+r.done+' făcute':'')+'</div></div></div>';
+  if(r.calls.length) h+='<div style="margin-top:8px;padding:6px 10px;background:#f8fafc;border-radius:8px;font-size:12px">'+r.calls.slice(0,3).map(function(c,i){
+    var z=PLAN_RES[c.result]||{l:c.result,c:'#64748b'};
+    return '<div><b style="color:'+z.c+'">'+esc(z.l)+'</b> · '+planRo(c.created_at)+(c.next_at?' · revenim la '+planRo(c.next_at):'')+(c.note?' · '+esc(c.note):'')+(c.created_by?' <span style="color:#94a3b8">('+esc(c.created_by.split('@')[0])+')</span>':'')
+      +(i===0?' <a href="#" onclick="undoPlanCall(\''+r.pid+'\');return false" style="color:#94a3b8">anulează</a>':'')+'</div>';}).join('')+(r.calls.length>3?'<div style="color:#94a3b8">…și încă '+(r.calls.length-3)+'</div>':'')+'</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid #f1f5f9">'
+    +Object.keys(PLAN_RES).map(function(k){var z=PLAN_RES[k],on=planOpen&&planOpen.pid===r.pid&&planOpen.res===k;return '<button class="btn btn-sm" onclick="openPlanCall(\''+r.pid+'\',\''+k+'\')" style="font-size:12px;color:'+(on?'#fff':z.c)+';border-color:'+z.c+(on?';background:'+z.c:'')+'">'+z.l+'</button>';}).join('')
+    +'<span style="flex:1"></span>'+(p.phone?'<button class="btn btn-sm" onclick="planWa(\''+r.pid+'\')" style="font-size:12px;border-color:#25d366;color:#16a34a">💬 Mesaj</button>':'')
+    +'<button class="btn btn-sm" onclick="planOpenPatient(\''+r.pid+'\')" style="font-size:12px">Deschide planul</button></div>';
+  if(planOpen&&planOpen.pid===r.pid){var st='padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:10px;background:#f8fafc;border-radius:8px;font-size:13px">'
+      +(planOpen.res==='refuza'?'':'<label>'+(planOpen.res==='revine'?'Dacă nu apare programarea, sunăm din nou la':'Sunăm din nou la')+' <input type="date" id="plan-next" min="'+planPlus(1)+'" value="'+planPlus(PLAN_RES[planOpen.res].d)+'" style="'+st+'width:auto"></label>')
+      +'<input id="plan-note" maxlength="300" placeholder="'+(planOpen.res==='refuza'?'Motivul: preț, altă clinică, frică...':'Notă (opțional)')+'" onkeydown="if(event.key===\'Enter\')savePlanCall()" style="'+st+'flex:1;min-width:180px">'
+      +'<button class="btn btn-primary btn-sm" id="plan-save" onclick="savePlanCall()">Salvează apelul</button></div>';}
+  return h+'</div>';
+}
+function openPlanCall(pid,res){
+  planOpen=planOpen&&planOpen.pid===pid&&planOpen.res===res?null:{pid:pid,res:res};renderPlans();
+  var n=document.getElementById('plan-note');if(planOpen&&n) n.focus();
+}
+function planRefresh(r){ // recalculează lista pacientului după un apel salvat sau anulat
+  var c=r.calls[0],today=planDay();r.call=c&&!(r.lastDone>c.created_at)?c:null;r.due=!!(r.call&&r.call.next_at&&r.call.next_at<=today);
+  r.view=r.next?'prog':r.call&&r.call.result==='refuza'?'refuz':r.call&&r.call.next_at>today?'amanat':r.due?'suna'
+    :r.heal>today||r.rem?'asteapta':r.act&&planAgo(r.act)<(r.started?30:7)?'recent':'suna';
+}
+async function savePlanCall(){
+  var o=planOpen,r=o&&planRows.find(function(x){return x.pid===o.pid;}),b=document.getElementById('plan-save');if(!r||!b||b.disabled) return;
+  var nx=document.getElementById('plan-next'),row={patient_id:o.pid,result:o.res,note:document.getElementById('plan-note').value.trim()||null,next_at:nx?nx.value:null};
+  if(nx&&!(nx.value>planDay())){showNotif('Alege o dată viitoare pentru următorul apel.',false);nx.focus();return;}
+  b.disabled=true;
+  var q=await sb.from('plan_calls').insert([row]).select().single();
+  if(q.error){b.disabled=false;showNotif('Apelul nu s-a salvat: '+q.error.message,false);return;}
+  r.calls.unshift(q.data);planRefresh(r);planOpen=null;renderPlans();showNotif('✓ Apel salvat: '+PLAN_RES[o.res].l);
+}
+async function undoPlanCall(pid){
+  var r=planRows.find(function(x){return x.pid===pid;});if(!r||!r.calls.length||!confirm('Anulezi ultimul apel notat la '+r.p.name+'?')) return;
+  var q=await sb.from('plan_calls').delete().eq('id',r.calls[0].id);
+  if(q.error){showNotif('Eroare: '+q.error.message,false);return;}
+  r.calls.shift();planRefresh(r);renderPlans();showNotif('Apel anulat.');
+}
+function planWa(pid){
+  var r=planRows.find(function(x){return x.pid===pid;});if(!r) return;
+  openWaModal(pid,null,{type:r.started?'Continuarea tratamentului':'Începerea planului de tratament',note:''});
+}
+function planOpenPatient(pid){openPatientFromReport(pid);selectPatient(pid);}
 
 // ---- AGENT FINANCIAR ----
 var debtRows=[];
