@@ -4338,16 +4338,16 @@ function planAgo(t){return Math.floor((Date.now()-new Date(t))/86400000);}
 function planBuild(items,stages,appts,rems,calls){
   var S={},R={},now=new Date().toISOString(),today=planDay();
   stages.forEach(function(s){S[s.id]=s;});
+  state.patients.forEach(function(p){R[p.id]={pid:p.id,p:p,left:0,n:0,done:0,first:'',lastDone:'',visits:{},lastVisit:'',next:'',maybe:false,rem:'',calls:[],st:{},doneList:[]};});
   items.forEach(function(x){
     var s=S[x.stage_id];if(!s||/^\s*diagnostic/i.test(x.category||'')) return; // consultația și radiografiile nu înseamnă început de tratament
-    var r=R[s.patient_id]||(R[s.patient_id]={pid:s.patient_id,left:0,n:0,done:0,first:'',lastDone:'',visits:{},lastVisit:'',next:'',maybe:false,rem:'',calls:[],st:{},doneList:[]});
+    var r=R[s.patient_id];if(!r) return;
     var v=Math.round((x.price||0)*(1-(s.discount||0)/100)),q=r.st[s.id]||(r.st[s.id]={s:s,done:0,left:0});
     if(x.done){r.done++;q.done++;r.doneList.push([x.done_at||'',v]);if((x.done_at||'')>r.lastDone) r.lastDone=x.done_at;}
     else{r.n++;q.left++;r.left+=v;}
     if(x.created_at&&(!r.first||x.created_at<r.first)) r.first=x.created_at;
   });
-  var P={};state.patients.forEach(function(p){P[p.id]=p;});
-  Object.keys(R).forEach(function(id){var p=P[id];if(p&&p.plan_created_at) R[id].first=p.plan_created_at;});
+  state.patients.forEach(function(p){if(p.plan_created_at&&R[p.id].first) R[p.id].first=p.plan_created_at;});
   unlBuildIndex();
   appts.forEach(function(a){
     var r=a.patient_id&&R[a.patient_id];
@@ -4357,28 +4357,56 @@ function planBuild(items,stages,appts,rems,calls){
         var z=R[m.p.id];if(z&&(!z.next||(z.maybe&&a.start_at<z.next))){z.next=a.start_at;z.maybe=true;}});
     }else if(r){
       if(a.start_at>r.lastVisit) r.lastVisit=a.start_at;
-      if(planDay(a.start_at)>planDay(r.first||now)) r.visits[planDay(a.start_at)]=1;
+      r.visits[planDay(a.start_at)]=1;
     }
   });
   rems.forEach(function(m){var r=R[m.patient_id];
     if(r&&m.remind_at>now&&(m.status||'active')==='active'&&/continuare|implant|all-on|sinus/i.test(m.type||'')&&(!r.rem||m.remind_at<r.rem)) r.rem=m.remind_at;});
   calls.slice().sort(function(a,b){return a.created_at<b.created_at?1:-1;}).forEach(function(c){if(R[c.patient_id]) R[c.patient_id].calls.push(c);});
-  return Object.values(R).filter(function(r){return P[r.pid];}).map(function(r){
-    r.p=P[r.pid];r.started=r.done>0;r.nv=Object.keys(r.visits).length;
-    var c=r.calls[0];r.call=c&&!(r.lastDone>c.created_at)?c:null; // dacă a revenit la tratament după apel, apelul vechi nu mai contează
-    var fc=r.calls.length?r.calls[r.calls.length-1].created_at:'';r.back=0;
-    if(fc) r.doneList.forEach(function(d){if(d[0]>fc) r.back+=d[1]||1;});
-    r.heal='';
-    if(r.started){ // pauza dintre etape, scrisă în plan
-      var nx=Object.values(r.st).filter(function(q){return q.left;}).sort(function(a,b){return (a.s.position||0)-(b.s.position||0);})[0];
-      if(nx&&!nx.done&&nx.s.months_after){var h=new Date(r.lastDone);h.setMonth(h.getMonth()+nx.s.months_after);r.heal=planDay(h);}
-    }
-    var act=[r.lastDone,r.lastVisit,r.started?'':r.first].sort().pop();r.act=act;
-    r.due=!!(r.call&&r.call.next_at&&r.call.next_at<=today);
-    r.view=r.next?'prog':r.call&&r.call.result==='refuza'?'refuz':r.call&&r.call.next_at>today?'amanat':r.due?'suna'
-      :r.heal>today||r.rem?'asteapta':act&&planAgo(act)<(r.started?30:7)?'recent':'suna';
-    return r;
+  return planGroups(Object.values(R)).filter(function(g){return g.some(function(r){return r.n||r.done;});}).map(planPerson);
+}
+function planGroups(all){ // variantele de plan sunt ținute pe fișe separate („Nume Var.2”): aceeași persoană = un singur rând
+  var G=[];
+  all.forEach(function(r){
+    r.tk=unlTokens(unlClean(r.p.name));r.ph=normPhone(unlPhone(r.p.phone)||r.p.phone);
+    var g=G.find(function(g){return g.every(function(x){
+      if(x.ph&&r.ph&&x.ph!==r.ph) return false;
+      var a=x.tk.length<r.tk.length?x.tk:r.tk,b=a===x.tk?r.tk:x.tk;
+      if(!a.length||(a.length<2&&!(x.ph&&r.ph))) return false;
+      if(!(x.ph&&r.ph)) return a.length===b.length&&a.every(function(w){return b.indexOf(w)>=0;});
+      return a.every(function(w){return b.some(function(q){return unlNear(w,q);});});
+    });});
+    if(g) g.push(r);else G.push([r]);
   });
+  return G;
+}
+function planPerson(g){
+  var max=function(k){return g.map(function(r){return r[k];}).sort().pop();};
+  var act=g.filter(function(r){return r.done;}).sort(function(a,b){return a.lastDone<b.lastDone?1:-1;})[0],open=g.filter(function(r){return r.n&&r.left>0;}),r;
+  // planul pe care se lucrează; dacă e terminat, un plan făcut după el; dacă nimic nu e început: cel marcat „actual”, altfel varianta cea mai ieftină
+  var fresh=act?open.filter(function(x){return x!==act&&x.first>act.lastDone;}):open;
+  var pick=fresh.sort(function(a,b){return (/actual/i.test(b.p.name)?1:0)-(/actual/i.test(a.p.name)?1:0)||a.left-b.left;})[0];
+  r=act&&(act.n||!pick)?act:pick||g[0];
+  r.started=r.done>0;r.others=open.filter(function(x){return x!==r;}).map(function(x){return x.left;});
+  if(!r.p.phone){var w=g.find(function(x){return x.p.phone;});if(w) r.p=Object.assign({},r.p,{phone:w.p.phone});}
+  var V={},dl=[],calls=[],nx=null,rem='';
+  g.forEach(function(x){
+    Object.assign(V,x.visits);dl=dl.concat(x.doneList);calls=calls.concat(x.calls);
+    if(x.next&&(!nx||(nx.maybe&&!x.maybe)||(nx.maybe===x.maybe&&x.next<nx.next))) nx={next:x.next,maybe:x.maybe};
+    if(x.rem&&(!rem||x.rem<rem)) rem=x.rem;
+  });
+  r.allDone=max('lastDone');r.lastVisit=max('lastVisit');r.calls=calls.sort(function(a,b){return a.created_at<b.created_at?1:-1;});
+  r.next=nx?nx.next:'';r.maybe=!!nx&&nx.maybe;r.rem=rem;
+  r.nv=r.first?Object.keys(V).filter(function(d){return d>planDay(r.first);}).length:0;
+  var fc=r.calls.length?r.calls[r.calls.length-1].created_at:'';r.back=0;
+  if(fc) dl.forEach(function(d){if(d[0]>fc) r.back+=d[1]||1;});
+  r.heal='';
+  if(r.started){ // pauza dintre etape, scrisă în plan
+    var q=Object.values(r.st).filter(function(q){return q.left;}).sort(function(a,b){return (a.s.position||0)-(b.s.position||0);})[0];
+    if(q&&!q.done&&q.s.months_after){var h=new Date(r.lastDone);h.setMonth(h.getMonth()+q.s.months_after);r.heal=planDay(h);}
+  }
+  r.act=[r.allDone,r.lastVisit,r.started?'':r.first].sort().pop();
+  planRefresh(r);return r;
 }
 async function loadPlans(){
   var box=document.getElementById('plans-list');
@@ -4425,6 +4453,7 @@ function planRowHtml(r){
   if(r.next) info.push('📅 '+(r.maybe?'Posibilă programare (nelegată de fișă)':'Programat')+': '+planRo(r.next));
   if(r.heal>planDay()) info.push('🦷 Pauză între etape până la '+planRo(r.heal));
   if(r.rem) info.push('🔔 Notificare la '+planRo(r.rem));
+  if(r.others.length) info.push('📑 Are și alt plan sau variantă: '+r.others.map(fmt).join(', ')+' (neinclus în sumă)');
   if(!r.started&&r.nv>=2) info.push('⚠️ A venit de '+r.nv+' ori după plan. Verifică întâi dacă procedurile au fost bifate.');
   h='<div class="card" style="padding:12px 16px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px">'
     +'<div style="font-weight:600;color:#0c3560">'+esc(p.name)+' '+(r.started?tag('Întrerupt','#d97706'):tag('Neînceput','#2563eb'))+(r.due?' '+tag('De sunat din nou','#dc2626'):'')+'</div>'
@@ -4451,8 +4480,8 @@ function openPlanCall(pid,res){
   planOpen=planOpen&&planOpen.pid===pid&&planOpen.res===res?null:{pid:pid,res:res};renderPlans();
   var n=document.getElementById('plan-note');if(planOpen&&n) n.focus();
 }
-function planRefresh(r){ // recalculează lista pacientului după un apel salvat sau anulat
-  var c=r.calls[0],today=planDay();r.call=c&&!(r.lastDone>c.created_at)?c:null;r.due=!!(r.call&&r.call.next_at&&r.call.next_at<=today);
+function planRefresh(r){ // stabilește lista în care stă pacientul; apelul făcut înainte de ultima procedură nu mai contează
+  var c=r.calls[0],today=planDay();r.call=c&&!(r.allDone>c.created_at)?c:null;r.due=!!(r.call&&r.call.next_at&&r.call.next_at<=today);
   r.view=r.next?'prog':r.call&&r.call.result==='refuza'?'refuz':r.call&&r.call.next_at>today?'amanat':r.due?'suna'
     :r.heal>today||r.rem?'asteapta':r.act&&planAgo(r.act)<(r.started?30:7)?'recent':'suna';
 }
