@@ -5689,7 +5689,7 @@ async function syncApptToGoogle(appt){
   if(!gcal_accessToken) return;
   var pat=appt.patients||{};
   var event={
-    summary:(pat.name?pat.name+' — ':'')+appt.title,
+    summary:(pat.name&&appt.patient_link!=='auto'&&appt.title.indexOf(pat.name)<0?pat.name+' — ':'')+appt.title,
     description:(appt.notes||'')+(appt.doctor?'\nMedic: '+appt.doctor:''),
     start:{dateTime:appt.start_at,timeZone:'Europe/Chisinau'},
     end:{dateTime:appt.end_at,timeZone:'Europe/Chisinau'},
@@ -5770,7 +5770,7 @@ async function syncFromGoogle(quiet){
     var hasCalCols=true;
     var test=await sb.from('appointments').select('gcal_calendar_id').limit(1);
     if(test.error) hasCalCols=false;
-    var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,color,gcal_event_id,patient_id'+(hasCalCols?',gcal_calendar_id,gcal_calendar_name':'')).not('gcal_event_id','is',null);});
+    var local=await fetchAllRows(function(){return sb.from('appointments').select('id,title,start_at,end_at,notes,doctor,color,gcal_event_id,patient_id,patient_link'+(hasCalCols?',gcal_calendar_id,gcal_calendar_name':'')).not('gcal_event_id','is',null);});
     var byG={};local.forEach(function(x){byG[x.gcal_event_id]=x;});
     var toInsert=[],upd=0;
     var updJobs=[];
@@ -5802,7 +5802,7 @@ async function syncFromGoogle(quiet){
     var del=0;
     if(!failed.length){
       for(var x of local){
-        if(seen[x.gcal_event_id]||x.patient_id) continue;
+        if(seen[x.gcal_event_id]||(x.patient_id&&x.patient_link!=='auto')) continue;
         var st=new Date(x.start_at);
         if(st<minD||st>maxD) continue;
         await sb.from('appointments').delete().eq('id',x.id);del++;
@@ -6034,6 +6034,8 @@ function renderCalSide(){
   }).join('')||'<div style="font-size:12px;color:#70757a;padding:4px">Conectează Google Calendar pentru a vedea calendarele.</div>';
 }
 
+// programare legată automat de fișă: rămâne titlul din Google (are și notițele recepției)
+function apptLabel(a){var p=a.patients||{};return a.patient_link==='auto'?a.title:(p.name||a.title);}
 function renderTimeGrid(appts,days){
   var H=CAL_HOUR_H,S=CAL_START_H,E=CAL_END_H,TOTAL=(E-S)*H;
   var today=new Date();today.setHours(0,0,0,0);
@@ -6080,7 +6082,7 @@ function renderTimeGrid(appts,days){
       var tf=function(x){return x.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',hour12:false});};
       var startT=tf(sD),endT=tf(eD);
       var pat=a.patients||{};
-      var label=esc(pat.name||a.title);
+      var label=esc(apptLabel(a));
       var L=lay[a.id]||{col:0,n:1};
       var u=100/L.n,left=L.col*u,width=(L.col===L.n-1)?(100-left):Math.min(100-left,u*1.8);
       var bg=gcEffColor(a)||'#1a73e8',fg=calIsLight(bg)?'#3c4043':'#fff';
@@ -6088,7 +6090,7 @@ function renderTimeGrid(appts,days){
         ?'<div style="font-weight:500">'+label+'</div><div style="font-size:11px;opacity:.95">'+startT+' – '+endT+'</div>'
         :'<span style="font-weight:500">'+label+'</span>, '+startT;
       html+='<div class="cal-event-abs" id="evt-'+a.id+'" data-id="'+a.id+'" style="position:absolute;left:calc('+left+'% + 1px);width:calc('+width+'% - 3px);top:'+top+'px;height:'+height+'px;background:'+bg+';color:'+fg+';border:1px solid #fff;border-radius:6px;padding:2px 6px;font-size:12px;line-height:1.3;overflow:hidden;cursor:pointer;user-select:none;z-index:'+(2+L.col)+';box-sizing:border-box" '
-        +'onclick="event.stopPropagation();editAppointment(\''+a.id+'\')" title="'+startT+'–'+endT+' · '+esc(pat.name||'')+' '+esc(a.title)+(a.doctor?' · '+esc(a.doctor):'')+'">'
+        +'onclick="event.stopPropagation();editAppointment(\''+a.id+'\')" title="'+startT+'–'+endT+' · '+esc(a.title)+(pat.name?' · Fișă: '+esc(pat.name):'')+(a.doctor?' · '+esc(a.doctor):'')+'">'
         +inner
         +'<div class="cal-resize-handle" data-id="'+a.id+'" style="position:absolute;bottom:0;left:0;right:0;height:5px;cursor:ns-resize"></div></div>';
     });
@@ -6239,7 +6241,7 @@ function renderMonthView(appts){
       +'<div style="font-size:13px;font-weight:'+(isToday?'700':'500')+';color:'+(isToday?'#0c3560':'#374151')+';margin-bottom:4px;width:24px;height:24px;border-radius:50%;background:'+(isToday?'#0c3560':'transparent')+';color:'+(isToday?'#fff':'#374151')+';display:flex;align-items:center;justify-content:center">'+day+'</div>'
       +dayAppts.slice(0,3).map(function(a){
         var pat=a.patients||{};
-        return'<div class="cal-event" style="background:'+a.color+'" onclick="event.stopPropagation();editAppointment(\''+a.id+'\')" title="'+esc(pat.name||a.title)+'">'+esc(pat.name||a.title)+'</div>';
+        return'<div class="cal-event" style="background:'+a.color+'" onclick="event.stopPropagation();editAppointment(\''+a.id+'\')" title="'+esc(a.title)+(pat.name?' · Fișă: '+esc(pat.name):'')+'">'+esc(apptLabel(a))+'</div>';
       }).join('')
       +(dayAppts.length>3?'<div style="font-size:10px;color:#64748b">+'+( dayAppts.length-3)+' mai multe</div>':'')
       +'</div>';
