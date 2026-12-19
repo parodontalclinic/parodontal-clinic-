@@ -885,6 +885,7 @@ tr:last-child td{border-bottom:none}
           <button class="btn" onclick="renderReports()" style="font-size:12px">🔄 Actualizează</button>
         </div>
       </div>
+      <div id="unlinked-body"></div>
       <div id="reports-body"><div class="loading">Se încarcă...</div></div>
     </div>
     <!-- END RAPOARTE TAB -->
@@ -3897,6 +3898,221 @@ async function fetchAllRows(make,strict){
   return out;
 }
 
+// ---- PROGRAMĂRI NELEGATE DE FIȘĂ (în Raport & date) ----
+var unlRows=[],unlGroups=[],unlShown=[],unlPeriod='future',unlQ='',unlLimit=40,unlOpen=-1,unlIndex=[],unlGiven={},unlBusy=false;
+var UNL_RU={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'j','з':'z','и':'i','й':'i','к':'c','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'t','ч':'c','ш':'s','щ':'s','ъ':'','ы':'i','ь':'','э':'e','ю':'iu','я':'ia'};
+var UNL_STOP=/^(cons|ig|impl|extr|ext|obt|obtur|endo|plan|trat|rus|dor|dator|test|de|la|cu|si|din|in|pe|fb|tt|cbct|scos|sutur|control|canal|carie|carii|masea|dint|paro|parod|vector|plasm|coroan|proteza|amprent|bracket|ortod|rest|pacient|vine|vrea|fiu|fiica|sot|mama|tata|mesaj|program|urgent|pauza|liber|ocupat|email|tel|wh|viber)/;
+function unlTokens(s){
+  var t=String(s||'').toLowerCase().split('').map(function(c){return UNL_RU[c]!==undefined?UNL_RU[c]:c;}).join('').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/sh/g,'s').replace(/ch/g,'c').replace(/tz|ts/g,'t').replace(/k/g,'c').replace(/y/g,'i').replace(/w/g,'v').replace(/([a-z])\1/g,'$1');
+  return t.split(/[^a-z]+/).filter(function(w,i,a){return w.length>=2&&a.indexOf(w)===i;});
+}
+function unlNear(a,b){ // cel mult o literă diferență (inclusiv două litere inversate)
+  if(a===b) return true;
+  if(a.length<4||b.length<4||Math.abs(a.length-b.length)>1) return false;
+  var i=0;while(i<a.length&&i<b.length&&a[i]===b[i]) i++;
+  if(a.length===b.length) return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+  return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
+}
+function unlPhone(s){
+  var m=String(s||'').match(/(?:\+|00)?\d[\d\s().-]{6,}\d/g)||[];
+  for(var i=0;i<m.length;i++){
+    var plus=m[i].charAt(0)==='+'||m[i].indexOf('00')===0,d=m[i].replace(/\D/g,'').replace(/^00/,'');
+    if(/^373[1-9]\d{7}$/.test(d)) return '+'+d;
+    if(d.indexOf('373')===0) continue;
+    if(/^0[1-9]\d{7}$/.test(d)) return '+373'+d.slice(1);
+    if(!plus&&/^[67]\d{7}$/.test(d)) return '+373'+d;
+    if((plus&&/^[1-9]\d{8,14}$/.test(d))||/^[1-9]\d{10,12}$/.test(d)) return '+'+d;
+  }
+  return '';
+}
+function unlName(title){ // numele probabil din titlu: {last,first}
+  var t=String(title||'').replace(/^[^A-Za-zĂÂÎȘȚŞŢăâîșțşţА-Яа-яЁё]+/,'').split(/[\d(,+;:\/!?]/)[0];
+  var w=(t.match(/[A-Za-z\u00C0-\u024FА-Яа-яЁё'-]+/g)||[]),out=[];
+  if(w.length&&/^(pacient|pacienta|d-na|dna|dl|dnul|domnul|doamna)$/i.test(w[0])) w.shift();
+  for(var i=0;i<w.length&&out.length<2;i++){
+    if(w[i].length<2) continue;
+    if(UNL_STOP.test(w[i].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&!/^[A-ZĂÂÎȘȚŞŢ].{3,}/.test(w[i])) break;
+    if(/^(test|pauz[aă]|liber|ocupat|control|consulta[tț]ie)$/i.test(w[i])) break;
+    out.push(w[i].charAt(0).toUpperCase()+w[i].slice(1));
+  }
+  if(!out.length) return {last:'',first:''};
+  if(out.length===1) return {last:'',first:out[0]};
+  var a=unlTokens(out[0])[0],b=unlTokens(out[1])[0];
+  return (unlGiven[a]||0)>(unlGiven[b]||0)?{last:out[1],first:out[0]}:{last:out[0],first:out[1]};
+}
+function unlBuildIndex(){
+  unlGiven={};
+  unlIndex=state.patients.map(function(p){
+    var g=unlTokens(String(p.name||'').trim().split(/\s+/).pop())[0];if(g) unlGiven[g]=(unlGiven[g]||0)+1;
+    return {p:p,t:unlTokens(p.name),ph:normPhone(unlPhone(p.phone)||p.phone)};
+  });
+}
+function unlSuggest(g){
+  var tt=unlTokens(g.title),ph=normPhone(g.phone),r=[];
+  unlIndex.forEach(function(x){
+    var n=x.t.filter(function(w){return tt.some(function(q){return unlNear(w,q);});}).length,same=!!ph&&x.ph===ph;
+    if(same||n>=2) r.push({p:x.p,s:n+(same?2:0),same:same});
+  });
+  return r.sort(function(a,b){return b.s-a.s;}).slice(0,4);
+}
+function unlGroup(rows){
+  var by={};
+  rows.forEach(function(a){
+    var n=unlName(a.title),full=(n.last&&n.first)?unlTokens(n.last+' '+n.first):[];
+    a._ph=unlPhone(a.title+' | '+(a.notes||''));
+    var k=(a.patient_link||'')+'#'+(full.length>=2?full.slice().sort().join(' '):'t:'+String(a.title||'').toLowerCase().replace(/\s+/g,' ').trim());
+    (by[k]=by[k]||[]).push(a);
+  });
+  var out=[];
+  Object.keys(by).forEach(function(k){
+    var phones={};by[k].forEach(function(a){if(a._ph) phones[a._ph]=1;});
+    var parts={},many=Object.keys(phones).length>1;  // același nume cu telefoane diferite = pot fi persoane diferite
+    by[k].forEach(function(a){var q=many?a._ph:'';(parts[q]=parts[q]||[]).push(a);});
+    Object.keys(parts).forEach(function(q){
+      var l=parts[q].sort(function(a,b){return new Date(b.start_at)-new Date(a.start_at);});
+      var ph='';l.forEach(function(a){if(!ph) ph=a._ph;});
+      out.push({rows:l,title:String(l[0].title||''),phone:ph,ignored:l[0].patient_link==='ignorat',many:many});
+    });
+  });
+  return out;
+}
+async function renderUnlinked(){
+  var box=document.getElementById('unlinked-body');if(!box) return;
+  if(!unlRows.length) box.innerHTML='<div class="card" style="padding:14px 16px;margin-bottom:16px"><div class="loading">Se încarcă programările nelegate...</div></div>';
+  try{
+    var rows=await fetchAllRows(function(){return sb.from('appointments').select('id,title,notes,start_at,doctor,patient_link,gcal_calendar_name').is('patient_id',null).or('patient_link.is.null,patient_link.eq.ignorat');},true);
+    unlRows=rows.filter(function(a){return !/birthday|рождения|holiday|s[ăa]rb[ăa]tori/i.test(a.gcal_calendar_name||'');});
+  }catch(e){box.innerHTML='<div class="card" style="padding:14px 16px;margin-bottom:16px;color:#dc2626">Nu am putut încărca programările nelegate: '+esc(e.message||e)+'</div>';return;}
+  unlBuildIndex();unlGroups=unlGroup(unlRows);unlOpen=-1;drawUnlinked();
+}
+function unlInPeriod(g){
+  if(unlPeriod==='ignored') return g.ignored;
+  if(g.ignored) return false;
+  if(unlPeriod==='all') return true;
+  var now=new Date();
+  if(unlPeriod==='future') return new Date(g.rows[0].start_at)>=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  return new Date(g.rows[0].start_at).getTime()>=now.getTime()-Number(unlPeriod)*86400000;
+}
+function unlNext(g){ // cea mai apropiată programare de azi înainte, altfel ultima
+  var d0=new Date();d0.setHours(0,0,0,0);var r=g.rows.filter(function(a){return new Date(a.start_at)>=d0;});
+  return r.length?r[r.length-1]:g.rows[0];
+}
+function unlSet(k,v){if(k==='p') unlPeriod=v;else unlQ=v;unlLimit=40;unlOpen=-1;drawUnlinked(k==='q');}
+function drawUnlinked(onlyList){
+  var box=document.getElementById('unlinked-body');if(!box) return;
+  var q=unlTokens(unlQ),qd=unlQ.replace(/\D/g,'');
+  unlShown=unlGroups.filter(function(g){
+    if(!unlInPeriod(g)) return false;
+    if(!unlQ.trim()) return true;
+    var t=unlTokens(g.title).join(' ');
+    return (q.length&&q.every(function(w){return t.indexOf(w)>=0;}))||(qd.length>=4&&g.phone.indexOf(qd.replace(/^0/,''))>=0);
+  });
+  if(unlPeriod==='future') unlShown.sort(function(a,b){return new Date(unlNext(a).start_at)-new Date(unlNext(b).start_at);});
+  else unlShown.sort(function(a,b){return b.rows.length-a.rows.length||new Date(b.rows[0].start_at)-new Date(a.rows[0].start_at);});
+  if(!onlyList||!document.getElementById('unl-list')){
+    var opt=[['future','De azi înainte'],['30','Ultimele 30 de zile + viitoare'],['90','Ultimele 90 de zile + viitoare'],['all','Toate'],['ignored','Marcate „Nu e pacient"']];
+    box.innerHTML='<div class="card" style="padding:16px;margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+      +'<div style="font-weight:700;color:#0c3560;font-size:15px">🔗 Programări nelegate de fișă <span id="unl-count" style="background:#d97706;color:#fff;font-size:11px;padding:2px 9px;border-radius:999px;margin-left:6px"></span></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap"><select onchange="unlSet(\'p\',this.value)" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:auto">'
+      +opt.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===unlPeriod?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
+      +'<input type="search" placeholder="Caută nume sau telefon" value="'+esc(unlQ)+'" oninput="unlSet(\'q\',this.value)" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:200px"></div></div>'
+      +'<div style="font-size:12px;color:#64748b;margin-bottom:10px">Programările aceleiași persoane sunt grupate: legi o dată și se leagă toate. Titlul din Google nu se schimbă.</div>'
+      +'<datalist id="unl-dl">'+state.patients.map(function(p){return '<option value="'+esc(unlPatLabel(p))+'"></option>';}).join('')+'</datalist>'
+      +'<div id="unl-list" style="max-height:620px;overflow-y:auto"></div></div>';
+  }
+  document.getElementById('unl-count').textContent=unlShown.length;
+  document.getElementById('unl-list').innerHTML=unlShown.slice(0,unlLimit).map(unlRowHtml).join('')
+    +(unlShown.length>unlLimit?'<div style="text-align:center;padding:10px"><button class="btn" onclick="unlLimit+=40;drawUnlinked(true)" style="font-size:12px">Arată încă (mai sunt '+(unlShown.length-unlLimit)+')</button></div>':'')
+    ||'<div style="color:#16a34a;font-size:13px;padding:8px 0">✓ Nimic de legat aici.</div>';
+}
+function unlPatLabel(p){return (p.name||'')+(p.phone?' · '+p.phone:'')+(p.card_number?' · cartelă '+p.card_number:'');}
+function unlRowHtml(g,i){
+  var a=unlNext(g),d=new Date(a.start_at),n=g.rows.length;
+  var when=d.toLocaleDateString('ro-RO',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',hour12:false});
+  var h='<div style="padding:10px 0;border-bottom:1px solid #f1f5f9"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">'
+    +'<div style="min-width:220px;flex:1"><div style="font-size:14px;font-weight:600;color:#1e293b">'+esc(a.title||g.title)+'</div>'
+    +'<div style="font-size:12px;color:#64748b;margin-top:2px">🕒 '+when+(a.doctor||a.gcal_calendar_name?' · '+esc(a.doctor||a.gcal_calendar_name):'')+(g.phone?' · 📞 '+esc(g.phone):'')
+    +(n>1?' · <span title="'+esc(g.rows.slice(0,25).map(function(r){return new Date(r.start_at).toLocaleDateString('ro-RO')+' — '+r.title;}).join('\n'))+'" style="color:#0c3560;font-weight:600;cursor:help">'+n+' programări</span>':'')
+    +(g.many?' · <span style="color:#d97706">același nume apare cu telefoane diferite</span>':'')+'</div></div>';
+  if(g.ignored) return h+'<button class="btn btn-sm" onclick="unlIgnore('+i+',false)" style="font-size:11px">↩ Readu în listă</button></div></div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" onclick="unlForm('+i+')" style="font-size:11px">➕ Creează fișă</button>'
+    +'<button class="btn btn-sm" onclick="unlIgnore('+i+',true)" style="font-size:11px;color:#64748b" title="Pauză, test, eveniment personal">Nu e pacient</button></div></div>';
+  var s=unlSuggest(g);
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12px"><span style="color:#64748b">Leagă de:</span>'
+    +s.map(function(x){return '<button class="btn btn-sm" onclick="unlLink('+i+',\''+x.p.id+'\')" style="font-size:11px;border-color:'+(x.same?'#16a34a':'#93c5fd')+';background:'+(x.same?'#f0fdf4':'#eff6ff')+'">'+esc(x.p.name)+(x.p.phone?' · '+esc(x.p.phone):'')+(x.same?' ✓ același telefon':'')+'</button>';}).join('')
+    +'<input list="unl-dl" placeholder="'+(s.length?'altă fișă...':'caută o fișă...')+'" onchange="unlPick('+i+',this)" style="padding:4px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;width:210px"></div>';
+  if(unlOpen===i){
+    var nm=unlName(a.title),t=String(a.title||'')+' '+(a.notes||''),st='padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:150px';
+    var src=/facebook|\bfb\b/i.test(t)?'Facebook':/instagram|\binsta\b/i.test(t)?'Instagram':/tik\s?tok/i.test(t)?'TikTok':/recomand/i.test(t)?'Recomandare':'',lang=/\brus\b/i.test(t)?'Rusă':'';
+    var o=function(l,v,e){return '<option value="">'+e+'</option>'+l.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>';}).join('');};
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:10px;background:#f8fafc;border-radius:8px">'
+      +'<input id="unl-last" placeholder="Nume de familie" value="'+esc(nm.last)+'" style="'+st+'"><button class="btn btn-sm" onclick="unlSwap()" title="Inversează numele cu prenumele" style="font-size:12px">⇄</button>'
+      +'<input id="unl-first" placeholder="Prenume" value="'+esc(nm.first)+'" style="'+st+'"><input id="unl-phone" placeholder="Telefon" value="'+esc(g.phone)+'" style="'+st+'">'
+      +'<select id="unl-lang" style="'+st+'">'+o(['Română','Rusă','Engleză','Italiană','Altă limbă'],lang,'Limba...')+'</select>'
+      +'<select id="unl-src" style="'+st+'">'+o(['Facebook','Instagram','TikTok','Recomandare'],src,'Sursa...')+'</select>'
+      +'<button class="btn btn-primary btn-sm" onclick="unlCreate('+i+')" style="font-size:12px">Salvează fișa și leagă</button><button class="btn btn-sm" onclick="unlForm(-1)" style="font-size:12px">Renunță</button></div>';
+  }
+  return h+'</div>';
+}
+function unlForm(i){unlOpen=unlOpen===i?-1:i;drawUnlinked(true);}
+function unlSwap(){var a=document.getElementById('unl-last'),b=document.getElementById('unl-first'),t=a.value;a.value=b.value;b.value=t;}
+function unlPick(i,inp){
+  var v=inp.value.trim();if(!v) return;
+  var l=state.patients.filter(function(p){return unlPatLabel(p).trim()===v;});
+  if(l.length!==1){showNotif(l.length?'Sunt două fișe identice; unește întâi duplicatele.':'Alege o fișă din listă.',false);return;}
+  unlLink(i,l[0].id);
+}
+// scrie pe bucăți; nu atinge programările legate între timp de altcineva
+async function unlUpdate(g,upd){
+  var n=0;
+  for(var i=0;i<g.rows.length;i+=100){
+    var r=await sb.from('appointments').update(upd).in('id',g.rows.slice(i,i+100).map(function(a){return a.id;})).is('patient_id',null).select('id');
+    if(r.error) throw r.error;
+    n+=(r.data||[]).length;
+  }
+  return n;
+}
+async function unlLink(i,pid){
+  var g=unlShown[i],p=state.patients.find(function(x){return x.id===pid;});
+  if(!g||!p||unlBusy) return;
+  unlBusy=true;
+  try{
+    var n=await unlUpdate(g,{patient_id:pid,patient_link:'confirmat'});
+    unlGroups=unlGroups.filter(function(x){return x!==g;});unlOpen=-1;drawUnlinked(true);
+    showNotif('✓ '+n+(n===1?' programare legată':' programări legate')+' de '+p.name);
+  }catch(e){showNotif('Eroare: '+(e.message||e),false);renderUnlinked();}
+  finally{unlBusy=false;}
+}
+async function unlIgnore(i,yes){
+  var g=unlShown[i];if(!g||unlBusy) return;
+  unlBusy=true;
+  try{
+    await unlUpdate(g,{patient_link:yes?'ignorat':null});
+    g.ignored=yes;unlOpen=-1;drawUnlinked(true);
+    showNotif(yes?'Scoasă din listă. O găsești la „Marcate «Nu e pacient»".':'✓ Readusă în listă');
+  }catch(e){showNotif('Eroare: '+(e.message||e),false);}
+  finally{unlBusy=false;}
+}
+async function unlCreate(i){
+  var g=unlShown[i];if(!g||unlBusy) return;
+  var v=function(id){return document.getElementById(id).value.trim();};
+  var name=(v('unl-last')+' '+v('unl-first')).trim(),phone=v('unl-phone');
+  if(!name){showNotif('Introdu numele!',false);return;}
+  var np=normPhone(phone),nn=normName(name);
+  var dup=state.patients.filter(function(p){return (np&&normPhone(p.phone)===np)||normName(p.name)===nn;});
+  if(dup.length&&!confirm('Există deja: '+dup.slice(0,4).map(unlPatLabel).join('; ')+'.\n\nCreezi totuși o fișă nouă?')) return;
+  var obj={name:name,phone:phone,notes:'',language:v('unl-lang')||null},src=v('unl-src');if(src) obj.source=src;
+  unlBusy=true;
+  var r=await sb.from('patients').insert([obj]).select().single();
+  unlBusy=false;
+  if(r.error){showNotif('Eroare: '+r.error.message,false);return;}
+  state.patients.push(r.data);
+  state.patients.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ro');});
+  populatePatientSelect();renderPdfPatientSelect();renderPatients();updateStats();unlBuildIndex();
+  await unlLink(i,r.data.id);
+}
+
 // ---- AGENT RAPORTARE + CALITATEA DATELOR ----
 var weeklyReportText='';
 function normName(n){
@@ -3933,6 +4149,7 @@ async function setPatientLangFromReport(id,val){
   renderReports();
 }
 async function renderReports(){
+  renderUnlinked();
   var body=document.getElementById('reports-body');
   body.innerHTML='<div class="loading">Se încarcă...</div>';
   var now=Date.now(),W=7*86400000;
@@ -5689,7 +5906,7 @@ async function syncApptToGoogle(appt){
   if(!gcal_accessToken) return;
   var pat=appt.patients||{};
   var event={
-    summary:(pat.name&&appt.patient_link!=='auto'&&appt.title.indexOf(pat.name)<0?pat.name+' — ':'')+appt.title,
+    summary:(pat.name&&appt.patient_link==='manual'&&appt.title.indexOf(pat.name)<0?pat.name+' — ':'')+appt.title,
     description:(appt.notes||'')+(appt.doctor?'\nMedic: '+appt.doctor:''),
     start:{dateTime:appt.start_at,timeZone:'Europe/Chisinau'},
     end:{dateTime:appt.end_at,timeZone:'Europe/Chisinau'},
@@ -5802,7 +6019,7 @@ async function syncFromGoogle(quiet){
     var del=0;
     if(!failed.length){
       for(var x of local){
-        if(seen[x.gcal_event_id]||(x.patient_id&&x.patient_link!=='auto')) continue;
+        if(seen[x.gcal_event_id]||x.patient_link==='manual') continue;
         var st=new Date(x.start_at);
         if(st<minD||st>maxD) continue;
         await sb.from('appointments').delete().eq('id',x.id);del++;
@@ -6035,7 +6252,7 @@ function renderCalSide(){
 }
 
 // programare legată automat de fișă: rămâne titlul din Google (are și notițele recepției)
-function apptLabel(a){var p=a.patients||{};return a.patient_link==='auto'?a.title:(p.name||a.title);}
+function apptLabel(a){var p=a.patients||{};return a.patient_link==='auto'||a.patient_link==='confirmat'?a.title:(p.name||a.title);}
 function renderTimeGrid(appts,days){
   var H=CAL_HOUR_H,S=CAL_START_H,E=CAL_END_H,TOTAL=(E-S)*H;
   var today=new Date();today.setHours(0,0,0,0);
