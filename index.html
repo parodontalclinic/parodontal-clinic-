@@ -914,6 +914,7 @@ tr:last-child td{border-bottom:none}
           <button class="btn" onclick="renderReports()" style="font-size:12px">🔄 Actualizează</button>
         </div>
       </div>
+      <div id="visits-body"></div>
       <div id="unlinked-body"></div>
       <div id="reports-body"><div class="loading">Se încarcă...</div></div>
     </div>
@@ -3352,7 +3353,7 @@ function switchTabInner(tab){
 
 // ---- ISTORIC MODIFICARI (citeste tabelul audit_log, completat automat de baza de date) ----
 var HIST_PAGE=200, histRows=[], histHasMore=false, histStages={};
-var HIST_TABLES={plan_calls:'Apel plan tratament',patients:'Pacient',stages:'Etapă',stage_items:'Procedură din plan',variants:'Variantă de plan',procedures:'Catalog proceduri',payment_receipts:'Bon',appointments:'Programare',reminders:'Notificare',reminder_types:'Tip de notificare',medical_cards:'Cartelă medicală',patient_documents:'Document',salary_rates:'Procent salariu',salary_payments:'Plată salariu',doctor_settings:'Setări medic',admin_users:'Administrator',trash:'Coș – ștergere definitivă'};
+var HIST_TABLES={visit_checks:'Vizită verificată',plan_calls:'Apel plan tratament',patients:'Pacient',stages:'Etapă',stage_items:'Procedură din plan',variants:'Variantă de plan',procedures:'Catalog proceduri',payment_receipts:'Bon',appointments:'Programare',reminders:'Notificare',reminder_types:'Tip de notificare',medical_cards:'Cartelă medicală',patient_documents:'Document',salary_rates:'Procent salariu',salary_payments:'Plată salariu',doctor_settings:'Setări medic',admin_users:'Administrator',trash:'Coș – ștergere definitivă'};
 var HIST_FIELDS={result:'Rezultat apel',next_at:'Sunăm din nou la',name:'Nume',title:'Titlu',phone:'Telefon',diagnosis:'Diagnostic',notes:'Note',note:'Notă',doctor:'Medic',birthdate:'Data nașterii',language:'Limba',card_number:'Nr. cartelă',source:'Sursa',price:'Preț',category:'Categorie',explanation:'Explicație',done:'Efectuat',done_at:'Efectuat la',done_by:'Efectuat de',payment_status:'Status plată',paid_amount:'Achitat',receipt_deleted:'Bon anulat',variant:'Variantă',discount:'Reducere',position:'Poziție',months_after:'Luni după',duration_days:'Durata (zile)',start_at:'Început',end_at:'Sfârșit',color:'Culoare',type:'Tip',remind_at:'Data notificării',status:'Status',total:'Total',items:'Proceduri',amount:'Sumă',period:'Perioada',paid_at:'Plătit la',percent:'Procent',first_name:'Prenume',last_name:'Nume',file_type:'Tip fișier',file_size:'Mărime',label:'Denumire',deleted_at:'Șters la',deleted_by:'Șters de',plan_created_at:'Plan creat la',patient_type:'Tip pacient',arch:'Arcadă',email:'Email'};
 var HIST_SKIP=['id','user_id','created_at','patient_id','stage_id','variant_id','gcal_event_id','gcal_calendar_id','gcal_calendar_name','file_url'];
 
@@ -4248,6 +4249,7 @@ async function setPatientLangFromReport(id,val){
   renderReports();
 }
 async function renderReports(){
+  renderVisits();
   renderUnlinked();
   var body=document.getElementById('reports-body');
   body.innerHTML='<div class="loading">Se încarcă...</div>';
@@ -4510,6 +4512,107 @@ function planWa(pid){
   openWaModal(pid,null,{type:r.started?'Continuarea tratamentului':'Începerea planului de tratament',note:''});
 }
 function planOpenPatient(pid){openPatientFromReport(pid);selectPatient(pid);}
+
+// ---- VIZITE FĂRĂ PROCEDURI BIFATE ----
+var visRows=[],visNoCard=0,visPeriod='7',visDoc='',visShow='lipsa',visLimit=40;
+function visBuild(appts,items,stages,checks,now){
+  var S={},G={},T={},V={},C={};
+  stages.forEach(function(s){S[s.id]=s.patient_id;});checks.forEach(function(c){C[c.appointment_id]=c;});
+  planGroups(state.patients.map(function(p){return {p:p};})).forEach(function(g,i){g.forEach(function(r){G[r.p.id]=i;});}); // fișele „Var.2” = aceeași persoană
+  items.forEach(function(x){var g=G[S[x.stage_id]];if(g!==undefined&&x.done_at){var d=planDay(x.done_at);(T[g]=T[g]||{})[d]=1;}});
+  visNoCard=0;
+  appts.forEach(function(a){
+    if(/birthday|рождения|holiday|s[ăa]rb[ăa]tori/i.test(a.gcal_calendar_name||'')) return;
+    if(new Date(a.end_at||a.start_at)>now) return; // vizita nu s-a terminat încă
+    if(!a.patient_id){if(a.patient_link!=='ignorat'&&planAgo(a.start_at)<visDays()) visNoCard++;return;}
+    var g=G[a.patient_id];if(g===undefined) return;
+    var d=planDay(a.start_at),k=g+'|'+d;
+    (V[k]||(V[k]={g:g,day:d,rows:[]})).rows.push(a);
+  });
+  return Object.keys(V).map(function(k){
+    var v=V[k],t=T[v.g]||{},end=planDay(new Date(v.day+'T12:00:00').getTime()+14*86400000);
+    v.rows.sort(function(a,b){return a.start_at<b.start_at?-1:1;});
+    v.k=k;v.pid=v.rows[0].patient_id;v.p=state.patients.find(function(p){return p.id===v.pid;});
+    v.doc=v.rows[0].gcal_calendar_name||v.rows[0].doctor||'';
+    // bifat în ziua vizitei, sau completat mai târziu (14 zile) într-o zi în care nu a avut altă vizită
+    v.done=!!t[v.day]||Object.keys(t).some(function(d){return d>v.day&&d<=end&&!V[v.g+'|'+d];});
+    var c=v.rows.map(function(a){return C[a.id];}).filter(Boolean)[0];v.check=c||null;
+    return v;
+  }).sort(function(a,b){return a.day===b.day?(a.rows[0].start_at<b.rows[0].start_at?-1:1):a.day<b.day?1:-1;});
+}
+function visDays(){return visPeriod==='30'?30:7;}
+function visIn(v){
+  var t=planDay();
+  if(visPeriod==='0') return v.day===t;
+  if(visPeriod==='1') return v.day===planPlus(-1);
+  return v.day>planPlus(-visDays());
+}
+async function renderVisits(){
+  var box=document.getElementById('visits-body');if(!box) return;
+  if(!visRows.length) box.innerHTML='<div class="card" style="padding:14px 16px;margin-bottom:16px"><div class="loading">Se încarcă vizitele...</div></div>';
+  try{
+    var from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-30);from=from.toISOString();
+    var d=await Promise.all([
+      fetchAllRows(function(){return sb.from('appointments').select('id,patient_id,patient_link,title,doctor,start_at,end_at,gcal_calendar_name').gte('start_at',from).lte('start_at',new Date().toISOString());},true),
+      fetchAllRows(function(){return sb.from('stage_items').select('id,stage_id,done_at').eq('done',true).gte('done_at',from);},true),
+      fetchAllRows(function(){return sb.from('stages').select('id,patient_id');},true),
+      fetchAllRows(function(){return sb.from('visit_checks').select('*').gte('created_at',from);},true)]);
+    visData=d;visRows=visBuild(d[0],d[1],d[2],d[3],new Date());
+  }catch(e){console.error(e);box.innerHTML='<div class="card" style="padding:14px 16px;margin-bottom:16px;color:#dc2626">Nu am putut încărca vizitele: '+esc(e.message||e)+'</div>';return;}
+  drawVisits();
+}
+var visData=null;
+function visSet(k,v){
+  if(k==='p'){visPeriod=v;if(visData) visRows=visBuild(visData[0],visData[1],visData[2],visData[3],new Date());}
+  else if(k==='d') visDoc=v;else visShow=v;
+  visLimit=40;drawVisits();
+}
+function drawVisits(){
+  var box=document.getElementById('visits-body');if(!box) return;
+  var all=visRows.filter(function(v){return visIn(v)&&(!visDoc||v.doc===visDoc);});
+  var miss=all.filter(function(v){return !v.done&&!v.check;}),chk=all.filter(function(v){return !v.done&&v.check;}),ok=all.length-miss.length-chk.length;
+  var rows=visShow==='lipsa'?miss:chk,st='padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:auto';
+  var opt=function(l,x){return l.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===x?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');};
+  var docs=[...new Set(visRows.map(function(v){return v.doc;}).filter(Boolean))].sort();
+  var last='',list=rows.slice(0,visLimit).map(function(v){
+    var h='';if(v.day!==last){last=v.day;h='<div style="font-size:12px;font-weight:700;color:#475569;background:#f8fafc;padding:5px 8px;border-radius:6px;margin-top:8px">'+new Date(v.day+'T12:00:00').toLocaleDateString('ro-RO',{weekday:'long',day:'2-digit',month:'long'})+' · '+rows.filter(function(x){return x.day===v.day;}).length+'</div>';}
+    return h+visRowHtml(v);}).join('');
+  box.innerHTML='<div class="card" style="padding:16px;margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+    +'<div style="font-weight:700;color:#0c3560;font-size:15px">🦷 Vizite fără proceduri bifate <span style="background:'+(miss.length?'#d97706':'#16a34a')+';color:#fff;font-size:11px;padding:2px 9px;border-radius:999px;margin-left:6px">'+miss.length+'</span></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><select onchange="visSet(\'p\',this.value)" style="'+st+'">'+opt([['0','Azi'],['1','Ieri'],['7','Ultimele 7 zile'],['30','Ultimele 30 de zile']],visPeriod)+'</select>'
+    +'<select onchange="visSet(\'d\',this.value)" style="'+st+'">'+opt([['','Toți medicii']].concat(docs.map(function(d){return [d,d];})),visDoc)+'</select>'
+    +'<select onchange="visSet(\'s\',this.value)" style="'+st+'">'+opt([['lipsa','De completat ('+miss.length+')'],['rezolvate','Marcate de recepție ('+chk.length+')']],visShow)+'</select></div></div>'
+    +'<div style="font-size:12px;color:#64748b;margin-bottom:6px">'+all.length+' vizite încheiate · '+ok+' cu proceduri bifate · '+chk.length+' marcate · <b>'+miss.length+' de completat</b>.'
+    +(visNoCard&&(visPeriod==='7'||visPeriod==='30')&&!visDoc?' Încă '+visNoCard+' programări din această perioadă nu au fișă: vezi lista de mai jos.':'')+'</div>'
+    +'<div style="max-height:560px;overflow-y:auto">'+(list||'<div style="color:#16a34a;font-size:13px;padding:8px 0">'+(visShow==='lipsa'?'✓ Nimic de completat.':'Nicio vizită marcată.')+'</div>')
+    +(rows.length>visLimit?'<div style="text-align:center;padding:10px"><button class="btn" onclick="visLimit+=40;drawVisits()" style="font-size:12px">Arată încă (mai sunt '+(rows.length-visLimit)+')</button></div>':'')+'</div></div>';
+}
+function visRowHtml(v){
+  var tm=function(t){return new Date(t).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',hour12:false});};
+  return '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9"><div style="flex:1;min-width:220px">'
+    +'<div style="font-size:14px;font-weight:600;color:#1e293b">'+esc(v.p?v.p.name:'—')+(v.doc?' <span style="font-weight:400;font-size:12px;color:#64748b">· '+esc(v.doc)+'</span>':'')+'</div>'
+    +v.rows.map(function(a){return '<div style="font-size:12px;color:#64748b">'+tm(a.start_at)+' · '+esc(a.title)+'</div>';}).join('')
+    +(v.check?'<div style="font-size:12px;color:#92400e">'+(v.check.result==='absent'?'🚫 N-a venit':'➖ Nimic de bifat')+(v.check.created_by?' · '+esc(v.check.created_by.split('@')[0]):'')+'</div>':'')+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +(v.check?'<button class="btn btn-sm" onclick="visUndo(\''+v.k+'\')" style="font-size:12px">↩ Anulează</button>'
+      :'<button class="btn btn-primary btn-sm" onclick="planOpenPatient(\''+v.pid+'\')" style="font-size:12px">Deschide planul</button>'
+      +'<button class="btn btn-sm" onclick="visMark(\''+v.k+'\',\'absent\')" style="font-size:12px">🚫 N-a venit</button>'
+      +'<button class="btn btn-sm" onclick="visMark(\''+v.k+'\',\'nimic\')" style="font-size:12px">➖ Nimic de bifat</button>')+'</div></div>';
+}
+async function visMark(k,res){
+  var v=visRows.find(function(x){return x.k===k;});if(!v||v.busy) return;v.busy=true;
+  var q=await sb.from('visit_checks').upsert(v.rows.map(function(a){return {appointment_id:a.id,result:res};}),{onConflict:'appointment_id'}).select();
+  v.busy=false;
+  if(q.error){showNotif('Nu s-a salvat: '+q.error.message,false);return;}
+  visData[3]=visData[3].concat(q.data);v.check=q.data[0];drawVisits();showNotif(res==='absent'?'✓ Marcat: n-a venit':'✓ Marcat: nimic de bifat');
+}
+async function visUndo(k){
+  var v=visRows.find(function(x){return x.k===k;});if(!v||v.busy) return;v.busy=true;
+  var ids=v.rows.map(function(a){return a.id;}),q=await sb.from('visit_checks').delete().in('appointment_id',ids);
+  v.busy=false;
+  if(q.error){showNotif('Eroare: '+q.error.message,false);return;}
+  visData[3]=visData[3].filter(function(c){return ids.indexOf(c.appointment_id)<0;});v.check=null;drawVisits();showNotif('Marcaj anulat.');
+}
 
 // ---- AGENT FINANCIAR ----
 var debtRows=[];
