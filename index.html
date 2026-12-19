@@ -997,6 +997,7 @@ tr:last-child td{border-bottom:none}
         </div>
         <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
           <input type="hidden" id="appt-id" value="">
+          <div id="appt-google-note" class="hidden" style="font-size:12px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px"></div>
           <div>
             <label style="font-size:12px;font-weight:600;color:#64748b;display:block;margin-bottom:4px">Pacient</label>
             <select id="appt-patient" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:13px;outline:none">
@@ -5853,7 +5854,9 @@ function initGoogleCalendarClient(callback,silent){
   gcal_tokenClient.requestAccessToken();
 }
 
+// UNILATERAL: Google Calendar -> CRM. CRM-ul doar citește; orice scriere în Google e refuzată aici.
 async function gcalFetch(url, method, body){
+  if(method&&method!=='GET'){console.warn('Scriere in Google Calendar blocata:',method);return null;}
   if(!gcal_accessToken) return null;
   var opts={method:method||'GET',headers:{'Authorization':'Bearer '+gcal_accessToken,'Content-Type':'application/json'}};
   if(body) opts.body=JSON.stringify(body);
@@ -5881,48 +5884,6 @@ async function gcalFetch(url, method, body){
   }catch(e){
     console.error('GCal fetch error:',e);
     return null;
-  }
-}
-
-async function syncAllToGoogle(){
-  if(!gcal_accessToken||gcal_syncing) return;
-  gcal_syncing=true;
-  showNotif('⟳ Sincronizare Google Calendar...');
-  try{
-    // Get all appointments from Supabase
-    var{data:appts}=await sb.from('appointments').select('*,patients(name,phone)').order('start_at');
-    if(!appts||!appts.length){showNotif('Nicio programare de sincronizat.');gcal_syncing=false;return;}
-    var synced=0;
-    for(var a of appts){
-      await syncApptToGoogle(a);
-      synced++;
-    }
-    showNotif('✓ '+synced+' programări sincronizate cu Google Calendar!');
-    await syncFromGoogle();
-  }catch(e){showNotif('Eroare sincronizare: '+e.message,false);}
-  gcal_syncing=false;
-}
-
-async function syncApptToGoogle(appt){
-  if(!gcal_accessToken) return;
-  var pat=appt.patients||{};
-  var event={
-    summary:(pat.name&&appt.patient_link==='manual'&&appt.title.indexOf(pat.name)<0?pat.name+' — ':'')+appt.title,
-    description:(appt.notes||'')+(appt.doctor?'\nMedic: '+appt.doctor:''),
-    start:{dateTime:appt.start_at,timeZone:'Europe/Chisinau'},
-    end:{dateTime:appt.end_at,timeZone:'Europe/Chisinau'},
-    colorId:gcalColorId(appt.color),
-    extendedProperties:{private:{supabaseId:appt.id}}
-  };
-  // Check if already synced
-  var gcalId=appt.gcal_event_id;
-  if(gcalId){
-    await gcalFetch('https://www.googleapis.com/calendar/v3/calendars/'+gcal_calendarId+'/events/'+gcalId,'PUT',event);
-  } else {
-    var created=await gcalFetch('https://www.googleapis.com/calendar/v3/calendars/'+gcal_calendarId+'/events','POST',event);
-    if(created&&created.id){
-      await sb.from('appointments').update({gcal_event_id:created.id}).eq('id',appt.id);
-    }
   }
 }
 
@@ -5975,8 +5936,6 @@ async function syncFromGoogle(quiet){
       evs.forEach(function(ev){
         if(!ev.start||ev.status==='cancelled') return;
         seen[ev.id]=1;
-        var sup=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.supabaseId;
-        if(sup) return; // creat din aplicație, există deja local
         var startAt=ev.start.dateTime||(ev.start.date+'T09:00:00');
         var endAt=(ev.start.dateTime&&ev.end&&ev.end.dateTime)?ev.end.dateTime:new Date(new Date(startAt).getTime()+3600000).toISOString();
         var doc=calDoctor||gcalDetectDoctor((ev.summary||'')+' '+(ev.description||''));
@@ -6020,7 +5979,7 @@ async function syncFromGoogle(quiet){
     var del=0;
     if(!failed.length){
       for(var x of local){
-        if(seen[x.gcal_event_id]||x.patient_link==='manual') continue;
+        if(seen[x.gcal_event_id]) continue;
         var st=new Date(x.start_at);
         if(st<minD||st>maxD) continue;
         await sb.from('appointments').delete().eq('id',x.id);del++;
@@ -6069,10 +6028,6 @@ function gcalColorId(hex){
   return map[hex]||'9';
 }
 
-async function deleteGcalEvent(gcalEventId){
-  if(!gcal_accessToken||!gcalEventId) return;
-  await gcalFetch('https://www.googleapis.com/calendar/v3/calendars/'+gcal_calendarId+'/events/'+gcalEventId,'DELETE');
-}
 // ---- END GOOGLE CALENDAR SYNC ----
 
 // ---- DOCTOR COLORS ----
@@ -6253,7 +6208,7 @@ function renderCalSide(){
 }
 
 // programare legată automat de fișă: rămâne titlul din Google (are și notițele recepției)
-function apptLabel(a){var p=a.patients||{};return a.patient_link==='auto'||a.patient_link==='confirmat'?a.title:(p.name||a.title);}
+function apptLabel(a){var p=a.patients||{};return a.gcal_event_id?a.title:(p.name||a.title);}
 function renderTimeGrid(appts,days){
   var H=CAL_HOUR_H,S=CAL_START_H,E=CAL_END_H,TOTAL=(E-S)*H;
   var today=new Date();today.setHours(0,0,0,0);
@@ -6425,6 +6380,8 @@ function initDragDrop(){
 }
 
 async function updateApptTime(id,newStart,newEnd){
+  var ga=cal_appointments.find(function(a){return a.id===id;});
+  if(ga&&ga.gcal_event_id){showNotif('Programarea vine din Google Calendar. Mută-o acolo și se actualizează și aici în cel mult 15 minute.',false);renderCalendar();return;}
   await sb.from('appointments').update({start_at:newStart.toISOString(),end_at:newEnd.toISOString()}).eq('id',id);
   var appt=cal_appointments.find(function(a){return a.id===id;});
   if(appt){appt.start_at=newStart.toISOString();appt.end_at=newEnd.toISOString();}
@@ -6492,7 +6449,17 @@ function selectApptColor(color){
   if(preview) preview.style.background=color;
 }
 
+// ora locală pentru câmpurile datetime-local (toISOString dă ora UTC și muta programarea la salvare)
+function localInput(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+// programările din Google: aici se aleg doar pacientul și medicul, restul se schimbă în Google
+function apptGoogleLock(a){
+  var g=!!(a&&a.gcal_event_id),n=document.getElementById('appt-google-note');
+  ['appt-title','appt-start','appt-end','appt-notes'].forEach(function(id){var e=document.getElementById(id);e.disabled=g;e.style.background=g?'#f1f5f9':'';});
+  n.classList.toggle('hidden',!!a&&!g);
+  n.textContent=g?'📅 Vine din Google Calendar. Titlul, ora și notele se schimbă doar în Google; aici poți alege pacientul și medicul.':'Programarea se salvează doar în CRM, nu apare în Google Calendar.';
+}
 function openAppointmentModal(){
+  apptGoogleLock(null);
   populateApptPatientSelect();
   document.getElementById('appt-id').value='';
   document.getElementById('appt-patient').value='';
@@ -6503,8 +6470,8 @@ function openAppointmentModal(){
   // Default: today, next round hour
   var now=new Date();now.setMinutes(0,0,0);now.setHours(now.getHours()+1);
   var end=new Date(now.getTime()+60*60*1000);
-  document.getElementById('appt-start').value=now.toISOString().slice(0,16);
-  document.getElementById('appt-end').value=end.toISOString().slice(0,16);
+  document.getElementById('appt-start').value=localInput(now);
+  document.getElementById('appt-end').value=localInput(end);
   selectApptColor(getDoctorColor(document.getElementById('appt-doctor').value));
   onApptDoctorChange();
   var modal=document.getElementById('appointment-modal');
@@ -6515,8 +6482,8 @@ function openAppointmentModalAtTime(isoDate){
   openAppointmentModal();
   var d=new Date(isoDate);d.setHours(9,0,0,0);
   var end=new Date(d.getTime()+60*60*1000);
-  document.getElementById('appt-start').value=d.toISOString().slice(0,16);
-  document.getElementById('appt-end').value=end.toISOString().slice(0,16);
+  document.getElementById('appt-start').value=localInput(d);
+  document.getElementById('appt-end').value=localInput(end);
 }
 
 function editAppointment(id){
@@ -6528,9 +6495,10 @@ function editAppointment(id){
   document.getElementById('appt-doctor').value=a.doctor||'';
   document.getElementById('appt-title').value=a.title||'';
   document.getElementById('appt-notes').value=a.notes||'';
-  document.getElementById('appt-start').value=new Date(a.start_at).toISOString().slice(0,16);
-  document.getElementById('appt-end').value=new Date(a.end_at).toISOString().slice(0,16);
+  document.getElementById('appt-start').value=localInput(new Date(a.start_at));
+  document.getElementById('appt-end').value=localInput(new Date(a.end_at));
   document.getElementById('appt-modal-title').textContent='Editează programarea';
+  apptGoogleLock(a);
   document.getElementById('appt-delete-btn').classList.remove('hidden');
   selectApptColor(a.color||getDoctorColor(a.doctor));
   onApptDoctorChange();
@@ -6551,6 +6519,13 @@ async function saveAppointment(){
   if(!startAt||!endAt){showNotif('Selectează data și ora!',false);return;}
   if(new Date(endAt)<=new Date(startAt)){showNotif('Ora de sfârșit trebuie să fie după ora de start!',false);return;}
   var obj={patient_id:patId||null,doctor:doctor,title:title,start_at:new Date(startAt).toISOString(),end_at:new Date(endAt).toISOString(),color:color,notes:notes};
+  var cur=id?cal_appointments.find(function(x){return x.id===id;}):null;
+  if(cur&&cur.gcal_event_id){
+    obj={};
+    if((patId||null)!==(cur.patient_id||null)){obj.patient_id=patId||null;if(patId) obj.patient_link='confirmat';}
+    if(doctor&&doctor!==(cur.doctor||'')) obj.doctor=doctor;
+    if(!Object.keys(obj).length){closeAppointmentModal();return;}
+  }
   var error;
   if(id){
     var res=await sb.from('appointments').update(obj).eq('id',id);
@@ -6563,23 +6538,17 @@ async function saveAppointment(){
   showNotif(id?'✓ Programare actualizată!':'✓ Programare salvată!');
   closeAppointmentModal();
   await loadCalendar();
-  // Sync to Google Calendar if connected
-  if(gcal_accessToken){
-    var{data:saved}=await sb.from('appointments').select('*,patients(name,phone)').eq(id?'id':'title',id||title).order('created_at',{ascending:false}).limit(1);
-    if(saved&&saved[0]) await syncApptToGoogle(saved[0]);
-  }
 }
 
 async function deleteAppointment(){
   var id=document.getElementById('appt-id').value;
-  if(!id||!confirm('Ștergi această programare?')) return;
-  // Get gcal_event_id before delete
   var appt=cal_appointments.find(function(a){return a.id===id;});
-  await sb.from('appointments').delete().eq('id',id);
-  // Delete from Google Calendar too
-  if(gcal_accessToken&&appt&&appt.gcal_event_id){
-    await deleteGcalEvent(appt.gcal_event_id);
+  if(!id) return;
+  if(appt&&appt.gcal_event_id&&new Date(appt.start_at).getTime()>Date.now()-7*86400000){
+    showNotif('Programarea vine din Google Calendar. Șterge-o acolo și dispare și din CRM în cel mult 15 minute.',false);return;
   }
+  if(!confirm('Ștergi această programare?')) return;
+  await sb.from('appointments').delete().eq('id',id);
   showNotif('Programare ștearsă.');
   closeAppointmentModal();
   await loadCalendar();
